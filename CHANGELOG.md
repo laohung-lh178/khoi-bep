@@ -1,0 +1,47 @@
+# CHANGELOG
+## 4.2.0 — 07/12/2026
+- **Nhận diện mới "Bếp Khói Nhà"**: logo ngôi nhà có khói (tách sạch từ file gốc), icon app mọi cỡ (512, 192, maskable, Apple, favicon), màu chính đỏ thương hiệu #8E1F16 → #C3312F, điểm nhấn kem #F7E3BD. Màn khoá, thanh bên, ảnh đầu trang dùng logo.
+- **Đồng bộ nhiều máy qua Supabase** (project vuonxanh-inbox, schema riêng `khoibep`): mỗi đơn/mẻ/khách/vị là một dòng, máy chỉ gửi dòng vừa đổi, tự lấy về mỗi 20 giây và khi mở app. Mất mạng vẫn dùng, có mạng tự gửi. Máy mới lần đầu nối: bỏ dữ liệu mẫu, giữ những gì đã nhập trên máy. Mã PIN được kiểm lại trên máy chủ (băm bcrypt, sai 30 lần/10 phút thì khoá).
+- Nhân viên không gửi được cài đặt mẻ lên máy chủ (chặn cả ở máy chủ).
+- Thanh trạng thái đồng bộ ở thanh bên, Hôm nay (điện thoại) và mục Dữ liệu; nút "Đồng bộ ngay".
+## 4.1.0 — 07/12/2026
+- **Khoá bằng mã PIN**: mã admin và mã nhân viên (do chủ quán giữ, không ghi trong mã nguồn). Nhân viên không vào mục Dữ liệu, không đổi giờ các mẻ. Nhớ đăng nhập 30 ngày trên máy, nút "Khoá máy". Sai 5 lần chờ 30 giây.
+- **Mỗi ngày 3 mẻ cố định** (sáng 06:00 · trưa 11:00 · chiều 16:00, admin đổi được giờ và tên). Mỗi ca chỉ một mẻ; mẻ tự mở khi có đơn, tự dọn khi trống.
+- **Tự xếp mẻ khi lên đơn**: chọn mẻ muộn nhất vẫn xong trước giờ giao 30 phút, sau giờ nhận nguyên liệu khách, còn chỗ (15 kg sống/mẻ). Giờ xong = bắt đầu + 60' sơ chế + ướp tối thiểu + 240' lò→đóng gói. Báo khi trễ hoặc vượt sức chứa; chọn mẻ khác hoặc để chờ được.
+- Màn Mẻ: bảng 7 ngày × 3 ca (kg, số khách, trạng thái), thẻ từng ca liệt kê khách — món — giờ giao; nút "Xếp tự động" cho món chờ; dời mẻ theo ca.
+- **Khách một luồng**: một ô gõ tên hoặc SĐT, gợi ý khách cũ, khách gần đây; tên/SĐT trùng tự gắn đúng khách; khách mới tự vào danh bạ (không còn đơn "khách lẻ" không tên trong danh bạ). Nút "Đặt lại y vậy" chép đơn lần trước.
+- Trang đơn: hiện mẻ và giờ xong, chuyển cả đơn sang mẻ khác.
+- Admin: "Bắt đầu dùng thật" xoá đơn & mẻ mẫu, giữ vị, nguyên liệu, khách.
+- Dữ liệu bản 4.0 tự chuyển: mẻ cũ gắn vào ca gần giờ nhất, đơn khách gõ tay thành khách trong danh bạ.
+## 4.0.0 — 07/12/2026
+Tinh gọn còn 6 vị, giao diện theo bộ ảnh tham chiếu (Savor, Ember Grill, Crumb).
+- **Bỏ 5 công thức nền.** Menu chỉ còn SM01–SM06, mỗi vị có ảnh riêng cắt từ ảnh gửi kèm. Thêm vị mới vẫn được (mã SM07…).
+- **Nguyên liệu chính gắn với vị**: SM01 nạc vai heo đen · SM02 ba chỉ hoặc nạc vai có mỡ · SM03 nạm bò · SM04 cá lóc · SM05 cá chẽm · SM06 nạm bò hoặc vai trâu. Thêm rượu đế Gò Đen, rượu nếp làm món kèm.
+- **Lên đơn bằng ảnh**: chạm thẻ vị → thêm dòng, chọn nguyên liệu chính (nếu vị có 2 loại), giá tự đổi theo. Rượu ở mục "Món kèm".
+- Hôm nay: ảnh lớn đầu trang, nút "Lên đơn mới", 4 lối tắt tròn, dải menu 6 vị. Trang vị: ảnh lớn, giá từ, gia vị cho 1 kg dạng vòng tròn; phần chỉnh công thức gập lại.
+- Design system mới: nền kem #F5EFE6, xanh ô-liu #3B4A25 cho hành động, đất nung #B4532E cho điểm nhấn, nâu ca-cao #2B1D14; tiêu đề Playfair Display, chữ Be Vietnam Pro; nút dạng viên, thẻ bo 22, thanh tab nổi trên điện thoại.
+- Sửa: tạo vị mới không còn lỗi "Nguyên liệu không tồn tại"; vị mới tự gán cho món làm thêm trong mẻ đang chờ.
+- Dữ liệu lưu khoá mới `khoibep-nha-v4` (dữ liệu bản 3 không chuyển sang; muốn giữ thì Sao chép ở bản cũ rồi Dán ở bản mới).
+## 3.0.0 — 07/12/2026
+Theo file "Công thức chuẩn 1 kg và design system".
+- 11 công thức có mã: 5 công thức nền (HR-SA, HN-MAM, BO-TIEU, DE-SA, CA-NGHE) + bộ 6 vị hương rừng SM01–SM06. Mọi gia vị cân bằng gram. Thêm nguyên liệu: đường thốt nốt, mật ong, riềng, tiêu rừng, tiêu đỏ khô, mắc khén, hạt dổi, vỏ quýt.
+- Khi lên đơn, mỗi món thịt/cá chọn **mã vị** (mặc định theo món, đổi được). Rã nguyên liệu, mẻ, quy trình chạy đúng theo mã đã chọn. Chặn dùng vị cá cho thịt và ngược lại.
+- Công thức có: mã, tên trên menu, tên thay thế khi chưa xác minh nguồn (SM02 → "Heo xông khói vị mật ong", SM04 → "Cá lóc hương rừng"), nguyên liệu chính, lời trên menu, bốn tầng vị, tình trạng (bản thử / đã duyệt).
+- Mẻ giữ bản chụp công thức từ bước sơ chế: sửa công thức sau đó không làm đổi định mức mẻ cũ.
+- Màn Menu & công thức; Tính nhanh chọn theo mã, mặc định tính theo kg đã sơ chế (đúng định mức), đề xuất cân 0,01 g cho lượng dưới 1 g.
+- Giao diện theo design system: xanh rêu #24533F, nền #F6F7F4, Inter, bo góc 10/16/20, nút 44 px, bảng hàng 48–52 px, số canh phải dạng tabular; bố cục 360–1440 px (sidebar thu gọn ở 768–1023 px). Icon app đổi sang xanh rêu.
+- Sửa: sửa đơn của khách gõ tay (không lưu danh bạ) không còn mất tên khách.
+## 2.1.0 — 07/12/2026
+- Tính nguyên liệu tự động: nhập kg là rã ngay từng gia vị (dưới mỗi món trong đơn, trong trang đơn, và màn "Tính nhanh" theo kg sống / đã sơ chế / thành phẩm, nút nhanh 0,5–20 kg).
+- Quy trình làm mẻ 8 bước có xác nhận tuần tự: Kiểm tra & nhận → Sơ chế (nhập kg thực) → Cân gia vị (từng dòng) → Ướp (ghi giờ) → Chuẩn bị lò (nhắc chưa đủ giờ ướp) → Nướng/xông (nhập nhiệt tâm, chưa đạt không qua) → Làm nguội → Đóng gói từng phần. Đánh dấu đủ mới mở nút xác nhận; mở lại bước cuối được.
+- Gia vị tự tính lại theo kg sơ chế cân thực. Qua bước sơ chế thì khoá thêm/gỡ món của mẻ.
+- Trang "Quy trình" viết đầy đủ các bước. Công thức thêm ướp tối thiểu (phút) và nhiệt tâm tối thiểu.
+- Sửa: nhập kg sơ chế không làm mất con trỏ khi chuyển ô.
+## 2.0.0 — 07/12/2026
+Làm lại cho gia đình theo yêu cầu mới.
+- Bỏ đăng nhập/phân quyền, bỏ hoá đơn và in bill. Một tài khoản chung.
+- Đơn hàng: nguyên liệu của mình hoặc của khách, giờ giao, giờ nhận nguyên liệu, ghi chú từng món, cọc, thu tiền, huỷ/mở lại, xoá có hoàn tác.
+- Mẻ: lên lịch, dời lịch, gom đơn, làm thêm bán sẵn, 4 bước làm, rã nguyên liệu theo công thức (tổng hợp/theo món, đánh dấu đã cân), chuẩn bị thịt cá của mình/của khách.
+- Lịch tháng + ngày + 14 ngày tới.
+- Công thức & nguyên liệu: thêm/sửa/xoá/nhân bản, thử tính; cảnh báo món chưa có công thức kèm nút tạo ngay.
+- Giao diện sáng, ấm, sang trọng (font Be Vietnam Pro), tối ưu điện thoại, nút + lên đơn nhanh.

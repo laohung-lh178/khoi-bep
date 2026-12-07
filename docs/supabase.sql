@@ -1,0 +1,5 @@
+-- Đã chạy trên Supabase project wcpqfcqceewybftiedcb (migration khoibep_sync_v1).
+-- Bảng ở schema riêng khoibep (không mở qua API). App chỉ gọi public.kb_login, kb_pull, kb_push — đều đòi mã PIN đúng.
+-- Đổi mã PIN: update khoibep.pins set pin_hash = extensions.crypt('MÃ MỚI', extensions.gen_salt('bf', 8)) where role = 'admin';
+--   (và sửa băm trong js/auth.js cho khớp, xem hàm h()).
+-- Xem dữ liệu: select kind, count(*) from khoibep.items where not deleted group by kind;

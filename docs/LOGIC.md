@@ -1,0 +1,56 @@
+# Ma trận logic — Khói Bếp Nhà (v2)
+
+Dùng trong gia đình, **một tài khoản chung**, ai cũng làm được mọi việc. Không xuất hoá đơn, không in bill.
+Mục tiêu: lên đơn thịt / cá (nguyên liệu của mình hoặc của khách), ghi giờ, xếp đơn vào mẻ, xem lịch, rã nguyên liệu theo công thức.
+
+## a. Vai trò
+| Vai trò | Thấy | Làm | Phạm vi |
+|---|---|---|---|
+| Người nhà (chung) | Tất cả | Tất cả | Toàn bộ dữ liệu trên máy |
+
+## b. Đối tượng × hành động
+| Đối tượng | Tạo | Xem | Sửa | Xoá | Khôi phục | Chuyển trạng thái | Ghi chú |
+|---|---|---|---|---|---|---|---|
+| Đơn hàng | ✓ | ✓ | ✓ (trừ đơn đã giao: phải "Mở lại") | ✓ có xác nhận + Hoàn tác | Hoàn tác 6 giây; đơn huỷ → Mở lại | Huỷ ⇄ Mở lại; Đã giao ⇄ Chưa giao | Xoá đơn thì gỡ khỏi mẻ |
+| Dòng đơn | ✓ (chọn mã vị) | ✓ | ✓ đổi mã vị, kg, chủ nguyên liệu | ✓ | theo đơn | Xếp vào mẻ / gỡ khỏi mẻ (khoá sau sơ chế) | Vị phải cùng loại thịt/cá. Món "khác" (rượu…) không vào mẻ |
+| Thu tiền | ✓ | ✓ | — | ✓ xoá từng khoản | — | — | Không vượt số còn lại |
+| Mẻ | ✓ (có ngày giờ) | ✓ | ✓ đổi tên/giờ (dời lịch), thêm/gỡ đơn | ✓ xác nhận + Hoàn tác, đơn quay về "Chờ xếp mẻ" | Hoàn tác | Đã lên lịch → Đang làm → Xong; Huỷ ⇄ Lên lịch lại | Bước: Sơ chế, Ướp, Nướng/xông, Đóng gói |
+| Công thức (có mã) | ✓ mã duy nhất | ✓ | ✓ — mẻ đã sơ chế giữ bản chụp cũ | ✓ xác nhận, nêu món bị ảnh hưởng | Hoàn tác | Bản thử ⇄ Đã duyệt; xác minh nguồn đổi tên menu | Nhân bản ra mã mới |
+| Nguyên liệu | ✓ | ✓ | ✓ | Chặn nếu công thức đang dùng (nêu tên) | Hoàn tác | — | |
+| Món bán | ✓ | ✓ | ✓ | Ngừng bán (ẩn), không xoá vì đơn cũ tham chiếu | Bán lại | — | Thịt/cá cần công thức |
+| Khách | ✓ (cả thêm nhanh trong đơn) | ✓ | ✓ | ✓ xác nhận + Hoàn tác | Hoàn tác | — | Đơn cũ giữ tên khách |
+| Dữ liệu | Sao lưu (copy/tải) | — | — | Khôi phục demo (xác nhận) | Dán bản sao lưu | — | |
+
+## c. Vòng đời
+**Đơn** (trạng thái suy ra từ mẻ):
+`Chờ xếp mẻ → Đã lên lịch → Đang làm → Xong · chờ giao → Đã giao`; nhánh `Đã huỷ ⇄ Mở lại`. Đơn chỉ có món "khác": `Chờ giao → Đã giao`.
+
+**Mẻ**: `Đã lên lịch → Đang làm → Xong`; `Huỷ` (đơn quay về chờ xếp) ⇄ `Lên lịch lại`; `Dời lịch` đổi giờ bất kỳ lúc nào trước khi Xong.
+
+**Rã nguyên liệu**: mỗi dòng thịt/cá → kg nguyên liệu sống
+- Của khách: kg khách mang = kg sống.
+- Của mình: khách đặt kg thành phẩm → kg sống = kg thành phẩm ÷ (tỷ lệ sơ chế × tỷ lệ nướng).
+- Gia vị = kg sống × tỷ lệ sơ chế × định lượng g/kg (tính trên kg đã sơ chế, đúng đặc tả).
+- Món chưa có công thức → cảnh báo đỏ trên mẻ, trên đơn và ở Hôm nay, có nút "Tạo công thức".
+
+## Báo cho ai
+Một tài khoản chung nên mọi nhắc việc hiện trên **Hôm nay**: mẻ hôm nay, giao hôm nay, nhận nguyên liệu khách, đơn chờ xếp mẻ, món thiếu công thức, đơn còn nợ.
+
+
+## v4 — thay đổi logic
+- Công thức = vị (SM01–SM06, thêm SM07…). Không còn công thức nền.
+- Vị có danh sách nguyên liệu chính `meats` (cùng loại thịt/cá). Lên đơn: chọn vị → nguyên liệu chính đầu tiên; đổi được trong danh sách; giá đặt lại theo nguyên liệu.
+- Sửa `meats` của vị: nguyên liệu chưa có vị mặc định nhận vị này; nguyên liệu bị bỏ chuyển sang vị khác có nó (hoặc trống). Dòng đơn và món làm thêm đang chờ chưa có vị nhận vị này.
+- Xoá vị đang dùng: nguyên liệu mất vị mặc định, có Hoàn tác.
+
+
+## v4.1 — vai trò, mẻ theo ca
+| Vai trò | Mã | Được làm |
+|---|---|---|
+| Admin | (riêng) | Mọi thứ, gồm Dữ liệu (sao lưu, khôi phục, xoá mẫu) và giờ các mẻ |
+| Nhân viên | (riêng) | Đơn, mẻ, quy trình, menu, khách. Không: Dữ liệu, giờ các mẻ (ẩn nút và chặn trong hàm) |
+
+Mẻ = (ngày, ca). Vòng đời: (tự mở khi xếp đơn) Đã lên lịch → Đang làm (xác nhận bước 1) → Xong (bước 8); Huỷ ↔ Lên lịch lại (nếu ca còn trống).
+- Chỉ nhận/gỡ món khi chưa qua sơ chế. Chỉ dời ca khi chưa bắt đầu, và ca đích trống.
+- Mẻ tự mở mà hết món, không có món làm thêm → tự xoá.
+- Lựa chọn mẻ khi lưu đơn: Tự xếp (mặc định đơn mới) · Giữ mẻ hiện tại (mặc định khi sửa; món mới vào cùng mẻ) · một ca cụ thể · Để chờ.
