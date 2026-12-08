@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '4.2.0';
+  const VERSION = '4.3.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -64,6 +64,9 @@
     (state.batches || []).forEach(b => { if (!b.flow) { ensureFlow(b); if (b.status === 'done') FLOW.forEach(st => { b.flow.done[st.key] = b.doneAt || nowLocal(); }); delete b.steps; delete b.weighed; ch = true; } });
     (state.recipes || []).forEach(r => { if (r.coreTemp == null) { r.coreTemp = r.id === 'r_hrsa' ? 74 : 63; ch = true; } if (r.marinateMin == null) { const m = String(r.marinate || '').match(/(\d+)\s*(?:[–-]\s*\d+\s*)?(giờ|phút)/); r.marinateMin = m ? (m[2] === 'giờ' ? Number(m[1]) * 60 : Number(m[1])) : 0; ch = true; } });
     plan();
+    if (applySpec(state)) ch = true;
+    // mã khách KH001, KH002… (theo thứ tự tạo)
+    (state.customers || []).forEach(c => { if (!c.code) { c.code = 'KH' + String(nextSeq('KH')).padStart(3, '0'); ch = true; } });
     (state.batches || []).forEach(b => { if (!b.slot || !b.day) { b.day = dayOf(b.startAt); b.slot = slotFor(timeOf(b.startAt)); b.startAt = slotStart(b.day, b.slot); ch = true; } });
     (state.orders || []).forEach(o => { if (!o.customerId && o.customerName) { o.customerId = resolveCustomer(o.customerName, '').id; o.customerName = ''; ch = true; } });
     if (ch) save();
@@ -82,6 +85,11 @@
   }
   function lastOrderOf(cid) { return liveOrders().filter(o => o.customerId === cid && !o.cancelled).sort((a, c) => (c.createdAt || '').localeCompare(a.createdAt || ''))[0] || null; }
   function tx(fn) { const snap = JSON.stringify(state); try { const r = fn(); save(); return r; } catch (e) { state = JSON.parse(snap); throw e; } }
+  function nextSeq(k) {
+    state.seq = state.seq || {};
+    if (k === 'KH') { const mx = Math.max(0, ...(state.customers || []).map(c => Number(String(c.code || '').replace(/^KH/, '')) || 0)); state.seq.KH = Math.max(state.seq.KH || 0, mx); }
+    state.seq[k] = (state.seq[k] || 0) + 1; return state.seq[k];
+  }
   function nextCode(prefix, dateStr) {
     const d = (dateStr || today()).slice(2, 10).replace(/-/g, '');
     state.seq = state.seq || {}; const k = prefix + d; state.seq[k] = (state.seq[k] || 0) + 1;
@@ -98,6 +106,36 @@
   const batch = (id) => find(state.batches, id);
   const liveOrders = () => state.orders.filter(o => !o.deleted);
   const liveBatches = () => state.batches.filter(b => !b.deleted);
+
+  /* ---------- Bảng 6 vị chính thức (bản thử nội bộ, g/kg đã sơ chế) ---------- */
+  const SPEC_V = 2;
+  const ING_NAMES = { mam: 'Nước mắm', muoi: 'Muối mịn', thotnot: 'Đường thốt nốt', matong: 'Mật ong', sa: 'Sả băm', rieng: 'Riềng tươi băm', hanh: 'Hành tím băm', toi: 'Tỏi băm', tieurung: 'Tiêu đen giã', tieudo: 'Tiêu đỏ khô giã', macken: 'Mắc khén giã', doi: 'Hạt dổi ăn giã', quyt: 'Vỏ quýt bào (phần vỏ màu)', dau: 'Dầu trung tính' };
+  const SPEC = {
+    r_sm01: { name: 'Hương Rừng Nguyên Bản', altName: '', verified: true, vals: { mam: 20, muoi: 4, thotnot: 13, sa: 14, rieng: 3, hanh: 10, toi: 9, tieurung: 1.2, macken: 0.6, doi: 0.25, quyt: 1, dau: 3 },
+      layers: { dau: 'Dổi và mắc khén thơm vừa, vỏ quýt thoảng nhẹ.', giua: 'Sả dẫn, hành tím và tỏi làm vị đầy hơn, tiêu đen chỉ hơi ấm.', nen: 'Mắm đậm vừa, đường thốt nốt làm vị tròn, vẫn nhận ra vị ngọt tự nhiên.', hau: 'Khói sồi nhẹ, chút ấm từ tiêu và mắc khén.' } },
+    r_sm02: { name: 'Mật Rừng Tây Nguyên', altName: 'Mật Rừng', verified: false, vals: { mam: 20, muoi: 4, thotnot: 8, matong: 14, sa: 12, rieng: 2, hanh: 10, toi: 8, tieurung: 1, macken: 0.3, doi: 0.15, quyt: 0.6 },
+      layers: { dau: 'Thoảng vỏ quýt và hạt dổi, mắc khén rất nhẹ.', giua: 'Sả, hành tím và riềng cho hương ấm dịu.', nen: 'Mật ong và đường thốt nốt cho vị ngọt tròn, nước mắm giữ độ đậm.', hau: 'Khói dịu, đọng chút ngọt và hương riềng.' } },
+    r_sm03: { name: 'Hương Rừng Tiêu Đỏ', altName: '', verified: true, vals: { mam: 20, muoi: 4, thotnot: 11, sa: 10, rieng: 3, hanh: 10, toi: 9, tieudo: 3.5, macken: 0.65, doi: 0.2, quyt: 0.6, dau: 3 },
+      layers: { dau: 'Mắc khén và vỏ quýt thoảng trước, hạt dổi ở nền hương.', giua: 'Tiêu đỏ nổi rõ khi nhai, tỏi, riềng và hành tím bổ sung độ ấm.', nen: 'Mắm đậm vừa, đường thốt nốt giữ hậu ngọt nhẹ.', hau: 'Tiêu cay ấm kéo dài, khói sồi theo sau.' } },
+    r_sm04: { name: 'Hương Rừng Sả Riềng', altName: '', verified: true, vals: { mam: 19, muoi: 4, thotnot: 11, sa: 20, rieng: 6, hanh: 9, toi: 8, tieurung: 0.8, macken: 0.3, doi: 0.15, quyt: 0.5, dau: 3 },
+      layers: { dau: 'Dổi, mắc khén và vỏ quýt thoảng nhẹ.', giua: 'Sả thơm rõ, riềng ấm sau một nhịp nhai, hành tỏi ở nền.', nen: 'Mắm và đường thốt nốt cân bằng, vị ngọt tự nhiên còn rõ.', hau: 'Riềng hơi ấm, khói sồi thoảng ở cuối.' } },
+    r_sm05: { name: 'Hương Quýt Rừng', altName: '', verified: true, vals: { mam: 18, muoi: 3.5, thotnot: 10, sa: 8, rieng: 1.5, hanh: 8, toi: 7, tieurung: 0.5, macken: 0.2, doi: 0.1, quyt: 1.8, dau: 3 },
+      layers: { dau: 'Vỏ quýt rõ nhất trong bộ sáu vị, dổi và mắc khén ở mức gợi hương.', giua: 'Sả và tỏi nhẹ, tiêu đen chỉ để lại chút ấm.', nen: 'Mặn dịu, ngọt nhẹ, dễ nhận ra vị riêng của nguyên liệu chính.', hau: 'Vỏ quýt còn thoảng, khói sồi rất nhẹ, tránh vị đắng từ cùi quýt.' } },
+    r_sm06: { name: 'Hương Rừng Sồi Trầm', altName: '', verified: true, vals: { mam: 21, muoi: 4, thotnot: 10, sa: 9, rieng: 5, hanh: 11, toi: 10, tieurung: 2.5, macken: 0.7, doi: 0.4, quyt: 0.4, dau: 3 },
+      layers: { dau: 'Hạt dổi và mắc khén rõ hơn, vỏ quýt thoảng.', giua: 'Riềng và tiêu đen cho vị ấm sâu, hành tỏi làm hương đầy hơn.', nen: 'Mắm đậm, đường thốt nốt vừa đủ để làm tròn vị.', hau: 'Khói sồi ấm và trầm, kết thúc sạch vị, tránh hậu đắng hoặc khét.' } }
+  };
+  const specLines = (v) => Object.entries(v).filter(([, x]) => x > 0).map(([k, x]) => ({ ingredientId: 'i_' + k, perKg: x }));
+  /** Đưa 6 vị về đúng bảng chính thức (chạy một lần cho dữ liệu cũ; máy chạy trước đồng bộ cho máy khác). */
+  function applySpec(st) {
+    let ch = false;
+    Object.keys(ING_NAMES).forEach(k => { const ing = (st.ingredients || []).find(i => i.id === 'i_' + k); if (ing && ing.name !== ING_NAMES[k] && !ing.renamed) { ing.name = ING_NAMES[k]; ch = true; } });
+    Object.entries(SPEC).forEach(([id, sp]) => {
+      const rc = (st.recipes || []).find(r => r.id === id); if (!rc || (rc.specV || 1) >= SPEC_V) return;
+      Object.assign(rc, { name: sp.name, altName: sp.altName, sourceVerified: sp.verified, lines: specLines(sp.vals), layers: { ...sp.layers }, desc: sp.layers.giua + ' ' + sp.layers.nen, version: 'Bản thử nội bộ 2', specV: SPEC_V });
+      ch = true;
+    });
+    return ch;
+  }
 
   /* ---------- Ca làm: mỗi ngày 3 mẻ cố định ---------- */
   const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -146,14 +184,19 @@
         if (start < from && !(from === now && b && flowIndex(b) === 0 && start >= addMinutes(now, -90))) return;
         const load = b ? batchKg(b, d.orderId) : 0;
         const ready = readyAt(start, Math.max(mm, b ? batchMarinate(b) : 0));
-        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, full: load + kgNew > Number(p.capKg) + 1e-9, fits: !d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin)) });
+        const keys = new Set(bl.map(l => l.productId + '|' + ((lineRecipe(l) || {}).id || '')));
+        const mates = b ? [...new Set(batchLines(b).filter(x => !x.extra && x.orderId !== d.orderId && keys.has(x.productId + '|' + ((lineRecipe(x, b) || {}).id || ''))).map(x => x.orderId))] : [];
+        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, mates, full: load + kgNew > Number(p.capKg) + 1e-9, fits: !d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin)) });
       });
     }
     if (!cands.length) return null;
     let pick, why;
     if (d.dueAt) {
       const fit = cands.filter(c => c.fits); const room = fit.filter(c => !c.full);
-      if (room.length) { pick = room[room.length - 1]; why = 'ok'; } else if (fit.length) { pick = fit.reduce((a, c) => c.load < a.load ? c : a); why = 'full'; } else { pick = cands[0]; why = 'late'; }
+      // Tự gom: ưu tiên mẻ kịp giờ đã có khách cùng nguyên liệu + cùng vị (trùng ngày, ca, nguyên liệu, vị)
+      const grouped = room.filter(c => c.mates.length);
+      if (grouped.length) { pick = grouped[grouped.length - 1]; why = 'ok'; }
+      else if (room.length) { pick = room[room.length - 1]; why = 'ok'; } else if (fit.length) { pick = fit.reduce((a, c) => c.load < a.load ? c : a); why = 'full'; } else { pick = cands[0]; why = 'late'; }
     } else { pick = cands.find(c => !c.full) || cands[0]; why = pick.full ? 'full' : 'ok'; }
     return { ...pick, why, marinateMin: mm, cands };
   }
@@ -161,8 +204,8 @@
 
   /* ---------- Quy trình làm mẻ (8 bước, xác nhận tuần tự) ---------- */
   const FLOW = [
-    { key: 'check', title: 'Kiểm tra & nhận nguyên liệu', short: 'Kiểm nguyên liệu', why: 'Đúng món, đủ kg, nguyên liệu còn tươi lạnh thì mẻ mới ngon và an toàn.',
-      checks: ['Đối chiếu danh sách món và số kg trong mẻ (bảng "Chuẩn bị thịt cá")', 'Nguyên liệu của khách đã nhận đủ, cân lại trước mặt khách', 'Thịt, cá còn lạnh 0–4°C, không mùi lạ, bao gói nguyên vẹn', 'Bàn, dao, thớt, khay đã rửa sạch và khử khuẩn', 'Tách riêng khu để đồ sống và đồ chín'],
+    { key: 'check', title: 'Chốt mẻ: đủ hàng từng khách', short: 'Chốt mẻ', why: 'Đối chiếu từng khách theo mã: đúng nguyên liệu, đúng vị, đủ kg. Đủ hết thì xác nhận đủ mẻ và bắt đầu làm.', roster: true,
+      checks: ['Thịt, cá còn lạnh 0–4°C, không mùi lạ, bao gói nguyên vẹn', 'Bàn, dao, thớt, khay đã rửa sạch; khu cá để riêng'],
       notes: ['Nguyên liệu ấm, có mùi hoặc nhớt: để riêng, báo người nhà quyết định, không đưa vào mẻ.', 'Đồ đông lạnh: rã đông trong tủ mát từ hôm trước, không rã ngoài nhiệt độ phòng.'] },
     { key: 'prep', title: 'Sơ chế', short: 'Sơ chế', why: 'Tỉa sạch, để ráo và cân lại để app tính gia vị theo số kg thật.', input: 'prepKg',
       checks: ['Rửa tay bằng xà phòng, đeo găng tay sạch', 'Tỉa gân, mỡ dư, mô cứng; cắt miếng đều độ dày', 'Cá: phi lê ở khu riêng, kiểm và nhổ hết xương', 'Không rửa thịt dưới vòi nước mạnh (tránh văng bẩn); dùng khăn giấy thấm', 'Để ráo, cân lại phần đã tỉa và nhập số kg bên dưới'],
@@ -234,16 +277,17 @@
 
   /** Rã nguyên liệu cho một món theo kg. basis 'raw' = kg thịt/cá sống, 'finished' = kg thành phẩm muốn có. */
   function calc(productId, kgIn, basis = 'raw') { const p = product(productId); if (!p) return null; return calcRecipe(p.recipeId, kgIn, basis, p); }
-  function calcRecipe(recipeIdOrObj, kgIn, basis = 'raw', p = null) {
+  /** level: hệ số vị (1 = 100%, 0,8 = mức thử 80%). Gram cần cân = g/kg × kg đã sơ chế × hệ số vị. */
+  function calcRecipe(recipeIdOrObj, kgIn, basis = 'raw', p = null, level = 1) {
     const rc = typeof recipeIdOrObj === 'object' && recipeIdOrObj ? recipeIdOrObj : live(recipe(recipeIdOrObj));
     if (!rc || !(rc.lines || []).length) return { product: p, recipe: null, missing: true };
     const prep = rc.prep || 1, cook = rc.cook || 1;
     const raw = basis === 'finished' ? kgIn / (prep * cook) : basis === 'prepped' ? kgIn / prep : kgIn;
     const prepped = raw * prep;
-    const spices = rc.lines.map(l => { const ing = ingredient(l.ingredientId); return { ingredientId: l.ingredientId, name: ing ? ing.name : '?', unit: ing ? ing.unit : 'g', perKg: l.perKg, need: prepped * l.perKg, price: ing ? ing.price : 0 }; }).filter(x => x.perKg > 0);
+    const spices = rc.lines.map(l => { const ing = ingredient(l.ingredientId); return { ingredientId: l.ingredientId, name: ing ? ing.name : '?', unit: ing ? ing.unit : 'g', perKg: l.perKg, need: prepped * l.perKg * level, price: ing ? ing.price : 0 }; }).filter(x => x.perKg > 0);
     const total = spices.reduce((a, x) => a + x.need, 0);
     const cost = spices.reduce((a, x) => a + (x.price ? x.need / 1000 * x.price : 0), 0);
-    return { product: p, recipe: rc, raw, prepped, finished: prepped * cook, spices, total, cost: Math.round(cost), coreTemp: rc.coreTemp || 63, marinate: rc.marinate, marinateMin: rc.marinateMin || 0 };
+    return { product: p, recipe: rc, raw, prepped, finished: prepped * cook, level, spices, total, cost: Math.round(cost), coreTemp: rc.coreTemp || 63, marinate: rc.marinate, marinateMin: rc.marinateMin || 0 };
   }
   function lineCalc(l) { return calcRecipe(l.recipeId, l.gram / 1000, l.owner === 'CUSTOMER' ? 'raw' : 'finished', product(l.productId)); }
   function ensureFlow(b) { if (!b.flow) b.flow = { done: {}, checks: {}, prepKg: {}, core: {}, marinateAt: null }; return b.flow; }
@@ -291,6 +335,16 @@
     return { lines, groups, missing: Object.values(missing), ingredients: ings, spiceCost: Math.round(spiceCost), totalRaw: groups.reduce((a, g) => a + g.raw, 0) };
   }
   /** Món thịt/cá trong đơn đang mở mà thiếu công thức. */
+  /** Danh sách chốt mẻ: mỗi đơn (mã khách + mã đơn) một dòng, kèm các món, kg, vị, giờ giao. */
+  function batchRoster(b) {
+    const ready = readyAt(b.startAt, Math.max(0, ...breakdown(b).groups.map(g => (g.recipe && g.recipe.marinateMin) || 0)));
+    const by = {}; batchLines(b).forEach(l => { const k = l.extra ? '_extra' : l.orderId; (by[k] = by[k] || []).push(l); });
+    return Object.entries(by).map(([k, ls]) => {
+      const o = k === '_extra' ? null : order(k); const c = o ? customer(o.customerId) : null;
+      return { key: k, order: o, customer: c, code: c && c.code ? c.code : '', name: o ? customerName(o) : 'Làm sẵn để bán', orderCode: o ? o.code : '', dueAt: o ? o.dueAt : '', late: !!(o && o.dueAt && ready > o.dueAt),
+        items: ls.map(l => ({ line: l, product: product(l.productId), recipe: lineRecipe(l, b), kg: (l.gram || 0) / 1000, owner: l.owner })) };
+    }).sort((a, c) => (a.key === '_extra') - (c.key === '_extra') || (a.dueAt || '9').localeCompare(c.dueAt || '9'));
+  }
   function missingRecipes() {
     const m = {};
     liveOrders().filter(o => !o.cancelled && !o.deliveredAt).forEach(o => o.lines.forEach(l => { const p = product(l.productId); const rc = lineRecipe(l); if (needsBatch(p) && (!rc || !(rc.lines || []).length)) { m[p.id] = m[p.id] || { product: p, orders: [] }; if (!m[p.id].orders.includes(o.code)) m[p.id].orders.push(o.code); } }));
@@ -509,6 +563,7 @@
       const st = FLOW.find(x => x.key === key); const bd = breakdown(b);
       if (key === 'weigh') return bd.groups.filter(g => g.recipe).reduce((a, g) => a + g.spices.length, 0);
       if (key === 'pack') return st.checks.length + bd.lines.length;
+      if (key === 'check') return st.checks.length + batchRoster(b).length;
       return st.checks.length;
     },
     setCheck(id, key, i, val) {
@@ -533,8 +588,16 @@
         const bd = breakdown(b);
         need(bd.lines.length > 0, 'Mẻ chưa có món nào.');
         const n = Actions.checkCount(b, key); const ch = f.checks[key] || {};
+        if (key === 'check') {
+          const rs = batchRoster(b); const miss = rs.filter(r => !ch['r:' + r.key]);
+          const leftC = st.checks.map((_, i) => i).filter(i => !ch[i]).length;
+          need(!miss.length, 'Chưa xác nhận đủ hàng: ' + miss.map(r => (r.code ? r.code + ' ' : '') + r.name).join(', ') + '.');
+          need(leftC === 0, 'Còn ' + leftC + ' mục kiểm tra chung chưa đánh dấu.');
+        } else {
         const left = Array.from({ length: n }, (_, i) => i).filter(i => !ch[i]).length;
         need(left === 0, 'Còn ' + left + ' mục chưa đánh dấu ở bước "' + st.title + '".');
+        }
+        if (key === 'check') b.roster = batchRoster(b).map(r => ({ key: r.key, code: r.code, name: r.name, orderCode: r.orderCode, items: r.items.map(it => ({ productId: it.product && it.product.id, recipeId: it.recipe && it.recipe.id, kg: it.kg, owner: it.owner })) }));
         if (key === 'prep') bd.groups.forEach(g => need(f.prepKg[g.key] > 0, 'Nhập kg sau sơ chế cho ' + g.label + '.'));
         if (key === 'weigh') need(!bd.missing.length, 'Chưa có công thức cho: ' + bd.missing.map(p => p.name).join(', ') + '. Tạo công thức trước khi cân gia vị.');
         if (key === 'oven' && f.marinateAt && !opts.force) {
@@ -651,7 +714,7 @@
     _addCustomer(d) {
       const name = String(d.name || '').trim(); need(name, 'Nhập tên khách.');
       const phone = String(d.phone || '').replace(/\s/g, ''); if (phone) need(/^(\+?84|0)\d{8,10}$/.test(phone), 'Số điện thoại chưa đúng (ví dụ 0909123456).');
-      const c = { id: uid('c'), name, phone, address: String(d.address || ''), note: String(d.note || '') }; state.customers.push(c); return c;
+      const c = { id: uid('c'), code: 'KH' + String(nextSeq('KH')).padStart(3, '0'), name, phone, address: String(d.address || ''), note: String(d.note || '') }; state.customers.push(c); return c;
     },
     saveCustomer(d) {
       return tx(() => {
@@ -676,8 +739,9 @@
   function seed() {
     const t = today();
     const at = (n, hm) => addDays(t, n) + 'T' + hm;
-    const ING = [['mam', 'Nước mắm', 90000], ['muoi', 'Muối mịn', 12000], ['thotnot', 'Đường thốt nốt', 75000], ['matong', 'Mật ong', 250000], ['sa', 'Sả băm', 30000], ['rieng', 'Riềng tươi băm', 45000], ['toi', 'Tỏi băm', 70000], ['hanh', 'Hành tím băm', 60000], ['tieurung', 'Tiêu rừng', 600000], ['tieudo', 'Tiêu đỏ khô', 700000], ['macken', 'Mắc khén rang, giã', 900000], ['doi', 'Hạt dổi nướng, giã', 2500000], ['quyt', 'Vỏ quýt bào (bỏ cùi trắng)', 150000], ['dau', 'Dầu trung tính', 50000]];
-    const ingredients = ING.map(([k, n, p]) => ({ id: 'i_' + k, name: n, unit: 'g', price: p, note: k === 'tieurung' ? 'Ghi tên nhà cung cấp' : k === 'quyt' ? 'Ghi đúng loại quýt dùng' : '' }));
+    const PRICE = { mam: 90000, muoi: 12000, thotnot: 75000, matong: 250000, sa: 30000, rieng: 45000, toi: 70000, hanh: 60000, tieurung: 600000, tieudo: 700000, macken: 900000, doi: 2500000, quyt: 150000, dau: 50000 };
+    const ING = Object.keys(PRICE).map(k => [k, ING_NAMES[k], PRICE[k]]);
+    const ingredients = ING.map(([k, n, p]) => ({ id: 'i_' + k, name: n, unit: 'g', price: p, note: k === 'mam' ? 'Ghi nhãn nước mắm đã dùng (thành phần, dị ứng)' : k === 'quyt' ? 'Lấy phần vỏ màu, bỏ cùi trắng' : k === 'doi' ? 'Loại ăn được; cân cùng mắc khén sau khi làm thơm và giã' : '' }));
     const R = (o) => ({ status: 'thu', sourceVerified: false, altName: '', layers: { dau: '', giua: '', nen: '', hau: '' }, note: 'Định lượng theo 1 kg đã sơ chế, để ráo, trước khi ướp. Bản chạy thử.', createdAt: t + 'T08:00', ...o, lines: Object.entries(o.vals).filter(([, v]) => v > 0).map(([k, v]) => ({ ingredientId: 'i_' + k, perKg: v })), vals: undefined });
     const SM_STEP = '1. Pha nền: hoà muối, đường thốt nốt vào nước mắm (SM02 cho mật ong vào hỗn hợp). Trộn sả, riềng, hành, tỏi.\n2. Hương đầu: rang mắc khén, nướng hạt dổi riêng tới thơm, để nguội, giã rồi cân. Trộn tiêu, dổi, mắc khén, vỏ quýt. Lượng dưới 1 g dùng cân 0,01 g.\n3. Ướp lạnh theo thời gian của mã. Trước khi xông gạt gia vị thô bám dày (nhất là SM02 có mật ong). Bỏ dịch ướp.\n4. Xông nóng bằng dăm sồi. Mẻ đầu để khói nhẹ.\n5. Chấm vị theo thứ tự: hương đầu → giữa → nền → hậu. Gắt thì chỉ chỉnh một thành phần ở mẻ sau.';
     const L_SM = { dau: 'Hạt dổi, mắc khén, vỏ quýt — thoảng tinh dầu tự nhiên', giua: 'Tiêu rừng, sả, riềng, hành tím, tỏi — cay thơm ấm', nen: 'Nước mắm, đường thốt nốt — đậm đà, mặn ngọt vừa', hau: 'Khói dăm sồi — ấm, trầm nhẹ, không đắng' };
@@ -691,6 +755,7 @@
     ];
     const MEATS = { r_sm01: ['m_heoden'], r_sm02: ['m_bachi', 'm_vaimo'], r_sm03: ['m_nambo'], r_sm04: ['m_caloc'], r_sm05: ['m_cachem'], r_sm06: ['m_nambo', 'm_trau'] };
     recipes.forEach(r => { r.photo = 'img/' + r.code.toLowerCase() + '.webp'; r.meats = MEATS[r.id] || []; });
+    applySpec({ recipes, ingredients });
     const products = [
       { id: 'm_heoden', name: 'Nạc vai heo đen lai', kind: 'thit', unit: 'kg', price: 520000, fee: 60000, recipeId: 'r_sm01' },
       { id: 'm_bachi', name: 'Ba chỉ heo rút xương', kind: 'thit', unit: 'kg', price: 450000, fee: 60000, recipeId: 'r_sm02' },
@@ -729,7 +794,7 @@
     Actions.setOrderFlag(o1.id, 'delivered', true); Actions.addPayment(o1.id, 1080000, 'Chuyển khoản');
     Actions.setOrderFlag(o2.id, 'received', true);
     // mẻ sáng nay: đã kiểm, đã sơ chế (cân thực), đang ở bước cân gia vị
-    const tick = (bid, key) => { const bb = batch(bid); const n = Actions.checkCount(bb, key); for (let i = 0; i < n; i++) Actions.setCheck(bid, key, i, true); };
+    const tick = (bid, key) => { const bb = batch(bid); const n = Actions.checkCount(bb, key); for (let i = 0; i < n; i++) Actions.setCheck(bid, key, i, true); if (key === 'check') batchRoster(bb).forEach(r => Actions.setCheck(bid, 'check', 'r:' + r.key, true)); };
     tick(b2.id, 'check'); Actions.confirmStep(b2.id, 'check');
     tick(b2.id, 'prep'); breakdown(batch(b2.id)).groups.forEach(g => Actions.setStepValue(b2.id, 'prepKg', g.key, +(g.prepEst - 0.03).toFixed(2))); Actions.confirmStep(b2.id, 'prep');
     Actions.setCheck(b2.id, 'weigh', 0, true); Actions.setCheck(b2.id, 'weigh', 1, true);
@@ -742,6 +807,7 @@
     nowLocal, today, addDays, dayOf, timeOf, validDT, parseNum, parseMoney, r2,
     product, recipe, ingredient, customer, order, batch, liveOrders, liveBatches, needsBatch, recipeOf, customerName,
     lineRawKg, lineFinishedKg, lineMoney, orderSum, orderStatus, batchLines, breakdown, missingRecipes, unassignedLines, events,
+    batchRoster, SPEC, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
     DOW, dowOf, plan, slots, slotDef, slotStart, slotLabel, batchAt, isOpen, readyAt, batchReady, batchKg, batchMarinate, suggestSlot, orderBatches, lastOrderOf, resolveCustomerPreview: (name, phone) => { const live = state.customers.filter(c => !c.deleted); const ph = digits(phone); return (ph.length >= 9 && live.find(x => x.phone && digits(x.phone).slice(-9) === ph.slice(-9))) || (name && live.find(x => normName(x.name) === normName(name))) || null; },
     role: null
   };

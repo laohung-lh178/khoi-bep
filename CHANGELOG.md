@@ -1,4 +1,11 @@
 # CHANGELOG
+## 4.3.0 — 08/12/2026
+- **Bảng 6 vị mới (bản thử nội bộ)**: SM01 Hương Rừng Nguyên Bản · SM02 Mật Rừng Tây Nguyên (tên dự phòng "Mật Rừng" tới khi xác nhận nguồn mật) · SM03 Hương Rừng Tiêu Đỏ · SM04 Hương Rừng Sả Riềng · SM05 Hương Quýt Rừng · SM06 Hương Rừng Sồi Trầm. Định lượng g/kg đã sơ chế và bốn tầng hương theo bảng. Dữ liệu đang dùng tự nâng cấp một lần và đồng bộ cho mọi máy.
+- **Hệ số vị** trong Tính gia vị (80–120%): gram cần cân = g/kg × kg đã sơ chế × hệ số vị. Đúng ví dụ: 0,75 kg SM05 ở 80% → mắm 10,80 g, vỏ quýt 1,08 g.
+- **Chốt mẻ theo mã khách**: bước 1 của mẻ chỉ còn đánh dấu từng khách (mã KH + mã đơn + vị + kg, báo nếu mẻ xong trễ giờ giao) và 2 mục kiểm tra chung, rồi bấm "Xác nhận đủ mẻ". Danh sách đã chốt được lưu vào phiếu mẻ.
+- **Mã khách KH001…** tự cấp cho mọi khách (cả khách cũ); tìm khách bằng mã ở form đơn, danh sách đơn, danh bạ.
+- **Tự gom mẻ**: đơn mới trùng ngày, ca, nguyên liệu và vị với một mẻ còn kịp giờ giao thì tự xếp vào chung mẻ đó (báo "Tự gom chung với N đơn cùng vị").
+- **Một font duy nhất** Be Vietnam Pro cho toàn app, bỏ chữ có chân; tiêu đề dùng độ đậm.
 ## 4.2.0 — 07/12/2026
 - **Nhận diện mới "Bếp Khói Nhà"**: logo ngôi nhà có khói (tách sạch từ file gốc), icon app mọi cỡ (512, 192, maskable, Apple, favicon), màu chính đỏ thương hiệu #8E1F16 → #C3312F, điểm nhấn kem #F7E3BD. Màn khoá, thanh bên, ảnh đầu trang dùng logo.
 - **Đồng bộ nhiều máy qua Supabase** (project vuonxanh-inbox, schema riêng `khoibep`): mỗi đơn/mẻ/khách/vị là một dòng, máy chỉ gửi dòng vừa đổi, tự lấy về mỗi 20 giây và khi mở app. Mất mạng vẫn dùng, có mạng tự gửi. Máy mới lần đầu nối: bỏ dữ liệu mẫu, giữ những gì đã nhập trên máy. Mã PIN được kiểm lại trên máy chủ (băm bcrypt, sai 30 lần/10 phút thì khoá).

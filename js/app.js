@@ -77,8 +77,10 @@
     if (!c) return '';
     const cap = Data.plan().capKg; const after = c.load + c.kg;
     const tone = why === 'late' || !c.fits ? 'bad' : (after > cap ? 'warn' : 'ok');
+    const mates = (c.mates || []).length;
     const msg = !c.fits ? 'Không kịp giờ giao — xong khoảng ' + App.hmDay(c.readyAt) + '. Nên hẹn giao muộn hơn.' : after > cap ? 'Mẻ sẽ vượt sức chứa (' + num(after) + '/' + num(cap) + ' kg sống).' : 'Kịp giờ giao · mẻ còn chỗ (' + num(after) + '/' + num(cap) + ' kg sống).';
-    return `<div class="slotinfo ${tone}"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · xong khoảng ${esc(App.hmDay(c.readyAt))}</div></div></div><div class="small" style="margin-top:6px">${esc(msg)}</div></div>`;
+    const group = mates && c.fits ? `<div class="small" style="margin-top:4px">${icon('check', 'i')} Tự gom chung với ${mates} đơn cùng nguyên liệu, cùng vị trong mẻ này.</div>` : '';
+    return `<div class="slotinfo ${tone}"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · xong khoảng ${esc(App.hmDay(c.readyAt))}</div></div></div><div class="small" style="margin-top:6px">${esc(msg)}</div>${group}</div>`;
   };
   App.render = function () {
     const route = App.route(); App.cur = route; lastHash = location.hash || lastHash;
@@ -164,7 +166,7 @@
       if (os.f === 'delivered' && s !== 'Đã giao') return false;
       if (os.f === 'debt' && !(Data.orderSum(o).due > 0 && !o.cancelled)) return false;
       if (os.f === 'cancelled' && !o.cancelled) return false;
-      if (q && !(o.code + ' ' + Data.customerName(o) + ' ' + o.lines.map(l => l.name).join(' ') + ' ' + o.note).toLowerCase().includes(q)) return false;
+      if (q && !(o.code + ' ' + ((Data.customer(o.customerId) || {}).code || '') + ' ' + Data.customerName(o) + ' ' + o.lines.map(l => l.name).join(' ') + ' ' + o.note).toLowerCase().includes(q)) return false;
       return true;
     }).sort((a, b) => os.f === 'delivered' ? (b.deliveredAt || '').localeCompare(a.deliveredAt || '') : (a.dueAt || '9').localeCompare(b.dueAt || '9'));
   }
@@ -174,7 +176,7 @@
     return `<button class="li" data-go="#/order/${o.id}" style="align-items:flex-start">
       ${(() => { const r0 = o.lines.map(l => Data.lineRecipe(l)).find(Boolean); return r0 ? App.pic(r0, null, 'thumb lg') : ''; })()}
       <div class="when hide-m" style="padding-top:2px;display:none"><div class="cal"><b>${o.dueAt ? UI.DOW[UI.dow(o.dueAt.slice(0, 10))] : '—'}</b><span>${o.dueAt ? Number(o.dueAt.slice(8, 10)) : '?'}</span></div></div>
-      <div class="grow"><div class="row wrap" style="gap:8px"><span class="t">${esc(Data.customerName(o))}</span>${App.pill(st)}</div>
+      <div class="grow"><div class="row wrap" style="gap:8px"><span class="t">${(Data.customer(o.customerId) || {}).code ? `<span class="kcode">${esc(Data.customer(o.customerId).code)}</span> ` : ''}${esc(Data.customerName(o))}</span>${App.pill(st)}</div>
         <div class="s">${icon('truck', 'i')} <span style="vertical-align:3px">${esc(when(o.dueAt))}${late ? ' · <b style="color:var(--bad)">trễ hẹn</b>' : (o.dueAt && !o.deliveredAt && !o.cancelled ? ' · ' + soon(o.dueAt) : '')}</span></div>
         ${(() => { const bs = Data.orderBatches(o); return bs.length && !o.deliveredAt && !o.cancelled ? `<div class="s">${icon('flame', 'i')} <span style="vertical-align:3px">${bs.map(b => esc(b.name)).join(' + ')}</span></div>` : ''; })()}
         <div class="chips" style="margin-top:8px;gap:6px">${o.lines.map(l => `<span class="tag" style="${l.owner === 'CUSTOMER' ? 'background:var(--cust-soft);color:var(--cust)' : ''}">${esc(l.name)}${l.recipeId && Data.recipe(l.recipeId) ? ' · ' + esc(Data.recipe(l.recipeId).code) : ''} · ${l.unit === 'kg' ? num(l.gram / 1000) + ' kg' : l.qty + ' ' + esc(l.unit)}</span>`).join('')}</div></div>
@@ -204,7 +206,7 @@
     if (!o.cancelled && s.due > 0) acts.push(`<button class="btn" data-act="oPay" data-id="${o.id}">${icon('cash')}Thu tiền</button>`);
     if (!o.deliveredAt) acts.push(o.cancelled ? `<button class="btn" data-act="oCancel" data-id="${o.id}" data-v="0">${icon('undo')}Mở lại đơn</button>` : `<button class="btn danger" data-act="oCancel" data-id="${o.id}" data-v="1">${icon('x')}Huỷ đơn</button>`);
     acts.push(`<button class="btn danger" data-act="oDelete" data-id="${o.id}">${icon('trash')}Xoá</button>`);
-    return App.top(Data.customerName(o), `${App.pill(st)} <span class="muted">· ${esc(o.code)} · tạo ${esc(when(o.createdAt))}</span>`, '#/orders', '', 'Đơn hàng') +
+    return App.top(Data.customerName(o), `${App.pill(st)} <span class="muted">· ${(Data.customer(o.customerId) || {}).code ? esc(Data.customer(o.customerId).code) + ' · ' : ''}${esc(o.code)} · tạo ${esc(when(o.createdAt))}</span>`, '#/orders', '', 'Đơn hàng') +
       `<div class="acts" style="margin-bottom:18px">${acts.join('')}</div>
       ${miss.length ? `<div class="alert bad" style="margin-bottom:14px">${icon('alert')}<div class="grow"><b>Chưa có công thức</b>${miss.map(l => `<div class="row wrap" style="margin-top:6px">${esc(l.name)} chưa chọn vị<button class="btn sm" data-go="#/order-edit/${o.id}">Chọn vị</button><button class="btn sm" data-act="recipeFor" data-id="${l.productId}">Tạo công thức</button></div>`).join('')}</div></div>` : ''}
       <div class="split"><div class="stack">
@@ -347,24 +349,24 @@
   function custMatches(q) {
     const n = q.trim().toLowerCase(); const d = q.replace(/\D/g, '');
     if (!n) return [];
-    return D().customers.filter(c => !c.deleted && (c.name.toLowerCase().includes(n) || (d.length >= 3 && (c.phone || '').replace(/\D/g, '').includes(d)))).slice(0, 6);
+    return D().customers.filter(c => !c.deleted && (c.name.toLowerCase().includes(n) || (c.code || '').toLowerCase() === n || (d.length >= 3 && (c.phone || '').replace(/\D/g, '').includes(d)))).slice(0, 6);
   }
   function custBox() {
     const c = F.customerId ? Data.customer(F.customerId) : null;
     if (c) {
       const lo = Data.lastOrderOf(c.id); const n = Data.liveOrders().filter(o => o.customerId === c.id && !o.cancelled).length;
-      return `<div class="custsel"><span class="avatar">${esc(c.name.replace(/^(anh|chị|cô|chú|bác|em|quán)\s+/i, '').slice(0, 1).toUpperCase())}</span><div class="grow"><b>${esc(c.name)}</b><div class="small muted">${esc(c.phone || 'Chưa có SĐT')}${n ? ' · ' + n + ' đơn' : ' · khách mới'}</div></div><button class="btn sm" data-act="fCustClear">Đổi khách</button></div>
+      return `<div class="custsel"><span class="avatar">${esc(c.name.replace(/^(anh|chị|cô|chú|bác|em|quán)\s+/i, '').slice(0, 1).toUpperCase())}</span><div class="grow"><b>${c.code ? `<span class="kcode">${esc(c.code)}</span> ` : ''}${esc(c.name)}</b><div class="small muted">${esc(c.phone || 'Chưa có SĐT')}${n ? ' · ' + n + ' đơn' : ' · khách mới'}</div></div><button class="btn sm" data-act="fCustClear">Đổi khách</button></div>
         ${c.note ? `<div class="hint" style="margin-top:8px">${icon('info', 'i')} ${esc(c.note)}</div>` : ''}
         ${lo && !F.id ? `<div class="repeat"><div class="grow small"><b>Lần trước</b> (${esc(when(lo.createdAt))}): ${esc(lo.lines.map(l => (l.recipeId && Data.recipe(l.recipeId) ? Data.recipe(l.recipeId).code + ' ' : '') + (l.unit === 'kg' ? num(l.gram / 1000) + ' kg' : l.qty + ' ' + l.unit + ' ' + l.name)).join(' · '))}</div><button class="btn sm" data-act="fRepeat" data-id="${lo.id}">${icon('copy')}Đặt lại y vậy</button></div>` : ''}`;
     }
     const m = custMatches(F.customerName); const exact = Data.resolveCustomerPreview(F.customerName, F.phone);
-    return `<div class="fgrid"><div class="field"><label for="fName">Tên khách *</label><input id="fName" class="input" autocomplete="off" value="${esc(F.customerName)}" data-in="fCustQ" data-k="customerName" placeholder="Gõ tên hoặc SĐT để tìm"></div><div class="field"><label for="fPhone">Số điện thoại</label><input id="fPhone" class="input" inputmode="tel" value="${esc(F.phone)}" data-in="fCustQ" data-k="phone" placeholder="Không bắt buộc"></div></div>
+    return `<div class="fgrid"><div class="field"><label for="fName">Tên khách *</label><input id="fName" class="input" autocomplete="off" value="${esc(F.customerName)}" data-in="fCustQ" data-k="customerName" placeholder="Gõ tên, SĐT hoặc mã KH để tìm"></div><div class="field"><label for="fPhone">Số điện thoại</label><input id="fPhone" class="input" inputmode="tel" value="${esc(F.phone)}" data-in="fCustQ" data-k="phone" placeholder="Không bắt buộc"></div></div>
       <div data-custres>${custResults(m, exact)}</div>`;
   }
   function custResults(m, exact) {
     const q = F.customerName.trim() || F.phone.trim();
     if (!q) { const r = recentCustomers(); return `<div class="lbl" style="margin:12px 0 8px">Khách gần đây</div><div class="chips">${r.map(c => `<button class="chip" data-act="fCustPick" data-id="${c.id}">${esc(c.name)}</button>`).join('')}<button class="chip plain" data-act="fCustWalk">Khách lẻ</button></div>`; }
-    return `${m.length ? `<div class="custres">${m.map(c => `<button class="custopt" data-act="fCustPick" data-id="${c.id}"><b>${esc(c.name)}</b><span class="small muted">${esc(c.phone || '')}</span></button>`).join('')}</div>` : ''}
+    return `${m.length ? `<div class="custres">${m.map(c => `<button class="custopt" data-act="fCustPick" data-id="${c.id}"><b>${c.code ? `<span class="kcode">${esc(c.code)}</span> ` : ''}${esc(c.name)}</b><span class="small muted">${esc(c.phone || '')}</span></button>`).join('')}</div>` : ''}
       <div class="hint" style="margin-top:8px">${exact ? `${icon('check', 'i')} Đã có "${esc(exact.name)}" trong danh bạ — chạm tên ở trên để chọn (lưu đơn cũng tự gắn đúng khách này).` : `${icon('plus', 'i')} Khách mới — sẽ tự lưu vào danh bạ khi lưu đơn.`}</div>`;
   }
   INP.fCustQ = (el) => { F[el.dataset.k] = el.value; App.dirty = true; const box = document.querySelector('[data-custres]'); if (box) box.innerHTML = custResults(custMatches(F.customerName || F.phone), Data.resolveCustomerPreview(F.customerName, F.phone)); };

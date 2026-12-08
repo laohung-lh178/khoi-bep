@@ -1,5 +1,5 @@
 /* Khói Bếp Nhà — chạy ngoại tuyến */
-const CACHE = 'khoibep-nha-4.2.2';
+const CACHE = 'khoibep-nha-4.3.0';
 const ASSETS = ['./', './index.html', './css/app.css', './js/data.js', './js/ui.js', './js/app.js', './js/app2.js', './js/config.js', './js/sync.js', './js/auth.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './img/sm01.webp', './img/sm02.webp', './img/sm03.webp', './img/sm04.webp', './img/sm05.webp', './img/sm06.webp', './img/sm01-wide.webp', './img/logo-red.png', './img/logo-cream.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

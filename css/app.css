@@ -11,7 +11,7 @@
   --c-terra: #B8352A; --c-terra-hover: #8E1F16; --c-terra-soft: #F9E8CC; --c-cream-hi: #F7E3BD;
   --c-cocoa: #3A0E09;
   --c-info: #2F4F73; --c-info-soft: #E6EDF5; --c-ok: #3D6B2C; --c-ok-soft: #E7F0DC; --c-warn: #85560D; --c-warn-soft: #FBEED4; --c-bad: #9E2B1E; --c-bad-soft: #FBE7E2;
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-display: var(--font-ui); /* một font duy nhất: Be Vietnam Pro */
   --font-ui: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --radius-input: 14px; --radius-card: 22px; --radius-overlay: 28px; --radius-pill: 999px;
   --shadow-card: 0 1px 2px rgb(43 29 20 / 4%), 0 8px 24px rgb(43 29 20 / 6%);
@@ -572,3 +572,19 @@ img.thumb.lg { width: 64px; height: 64px; border-radius: 18px; }
 @media (max-width: 767px) { .herologo { width: 120px; } .fab { background: var(--c-olive); } }
 .brand .brandlogo { width: 168px; height: auto; border-radius: 0; }
 @media (max-width: 1023px) and (min-width: 768px) { .brand .brandlogo { width: 56px; } }
+
+/* v4.3 · một font không chân (Be Vietnam Pro) cho toàn app — tiêu đề dùng độ đậm thay cho chữ có chân */
+h1, .display, .serif, h2, .card h3, .dname, .brand b, .brandline b { font-family: var(--font-ui); }
+h1, .display { font-weight: 800; letter-spacing: -.025em; }
+h2 { font-weight: 700; letter-spacing: -.015em; }
+.card h3, .serif, .dname, .slotcard h3 { font-weight: 700; letter-spacing: -.01em; }
+.phero h1 { font-weight: 800; letter-spacing: -.03em; }
+.lock h1 { font-weight: 800; letter-spacing: -.02em; }
+/* mã khách */
+.kcode { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 7px; background: var(--c-olive); color: var(--c-cream-hi); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; vertical-align: 1px; font-variant-numeric: tabular-nums; }
+/* chốt mẻ */
+.rosterhead { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rosterhead > div { background: var(--c-paper-2); border-radius: 14px; padding: 10px 12px; display: grid; }
+.rosterhead b { font-size: 20px; line-height: 26px; } .rosterhead span { font-size: 12px; color: var(--ink3); }
+.check.roster { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+.check.roster input { margin-top: 3px; }

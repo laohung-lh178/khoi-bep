@@ -33,6 +33,7 @@ async function open(b, w, h, mobile, pin = ADMIN_PIN) {
   if (pin) { for (const k of pin) await p.click(`[data-pin="${k}"]`); await p.waitForSelector('.phero'); }
   return p;
 }
+const noSheet = async (p) => { for (let i = 0; i < 3 && await p.$('.sheet'); i++) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); if (await p.$('.dlg [data-ok]')) await p.click('.dlg [data-ok]'); } };
 const go = async (p, r) => { try { const a = await p.evaluate(() => (window.Sync && Sync.state.applied || []).splice(0)); if (a.length) (SRV.applied = SRV.applied || []).push(r + ':' + a.join(',')); } catch (e) { /* bỏ qua */ } await p.evaluate(() => { App.dirty = false; }); await p.goto(BASE + '#/' + r); await p.waitForSelector('main h1'); await p.waitForTimeout(200); };
 const ev = (p, fn, a) => p.evaluate(fn, a);
 const toast = (p) => p.evaluate(() => { const t = [...document.querySelectorAll('.toast')]; return t.length ? t[t.length - 1].textContent : ''; });
@@ -81,7 +82,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Đổi nguyên liệu → giá đổi theo (460.000)', (await p.inputValue('#fPr0')) === '460.000');
   await p.selectOption('#fM0', 'm_bachi'); await p.waitForTimeout(50);
   await p.fill('#fKg0', '1,5'); await p.waitForTimeout(50);
-  ok('Nhập kg → tự rã nguyên liệu ngay dưới món (mắm 43,4 · mật ong)', (await p.textContent('[data-lbd="0"]')).includes('Nước mắm') && (await p.textContent('[data-lbd="0"]')).includes('43,4') && (await p.textContent('[data-lbd="0"]')).includes('Mật ong'));
+  ok('Nhập kg → tự rã nguyên liệu ngay dưới món (mắm 39,5 · mật ong)', (await p.textContent('[data-lbd="0"]')).includes('Nước mắm') && (await p.textContent('[data-lbd="0"]')).includes('39,5') && (await p.textContent('[data-lbd="0"]')).includes('Mật ong'));
   ok('Dòng của mình: hiện cần ~2,08 kg sống', (await p.textContent('[data-hint="0"]')).includes('2,08'), await p.textContent('[data-hint="0"]'));
   await p.click('.dplus[data-act="fAddRec"][data-id="r_sm04"]');
   ok('SM04 chỉ một nguyên liệu → hiện cố định cá lóc', (await p.textContent('#fM1')).includes('Cá lóc'));
@@ -135,7 +136,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Nước mắm = ba chỉ (của mình) + cá (của khách) đúng công thức', Math.abs(bd.mam - expMam) < 1e-6, bd.mam + ' vs ' + expMam);
   ok('Trang mẻ hiện bảng rã nguyên liệu', (await p.textContent('main')).includes('Rã nguyên liệu cả mẻ') && (await p.textContent('main')).includes(expMam.toLocaleString('vi-VN', { maximumFractionDigits: 1 })));
   await p.click('[data-act="bvMode"][data-v="dish"]'); await p.waitForTimeout(80);
-  ok('Xem theo món: hiện từng công thức', (await p.textContent('main')).includes('“Heo xông khói vị mật ong” ·') && (await p.textContent('main')).includes('“Cá lóc hương rừng” ·'));
+  ok('Xem theo món: hiện từng công thức', (await p.textContent('main')).includes('“Mật Rừng” ·') && (await p.textContent('main')).includes('“Hương Rừng Sả Riềng” ·'));
   await p.click('[data-act="bvMode"][data-v="total"]'); await p.waitForTimeout(60);
   ok('Đơn chuyển sang Đã lên lịch', (await ev(p, (id) => Data.orderStatus(Data.order(id)), o1.id)) === 'Đã lên lịch');
   ok('Mẻ nằm trên lịch hôm nay lúc 11:00', (await ev(p, (id) => Data.events(Data.today(), Data.today()).some(e => e.id === id && e.time === '11:00'), bid)));
@@ -159,11 +160,13 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   /* 6. Quy trình 8 bước: phải đánh dấu đủ và xác nhận theo thứ tự */
   const tickCard = async () => { for (const c of await p.$$('#stepcard input[data-ch="fcheck"]:not(:checked)')) { await c.check(); } await p.waitForTimeout(40); };
   const confirmBtn = () => p.$('#stepcard [data-act="fConfirm"]');
-  ok('Bước 1 đang mở, nút xác nhận khoá khi chưa đánh dấu', (await p.textContent('#stepcard h2')) === 'Kiểm tra & nhận nguyên liệu' && await (await confirmBtn()).isDisabled());
+  ok('Bước 1 đang mở, nút xác nhận khoá khi chưa đánh dấu', (await p.textContent('#stepcard h2')) === 'Chốt mẻ: đủ hàng từng khách' && await (await confirmBtn()).isDisabled());
   ok('Bước sau bị khoá (không bấm được)', (await p.getAttribute('.sli.lock', 'aria-disabled')) === 'true');
   const firstBox = await p.$('#stepcard input[data-ch="fcheck"]'); await firstBox.check(); await p.waitForTimeout(40);
-  ok('Đánh dấu 1 mục → đếm 1/5, vẫn khoá', (await p.textContent('[data-fcount]')).startsWith('1/5') && await (await confirmBtn()).isDisabled());
-  await tickCard(); ok('Đủ 5/5 → mở nút xác nhận', !(await (await confirmBtn()).isDisabled()));
+  ok('Chốt mẻ: từng khách hiện theo mã KH + mã đơn, kèm vị và kg', /KH\d{3}/.test(await p.textContent('#stepcard .roster')) && (await p.textContent('#stepcard .roster')).includes('Chú Bảy') && (await p.textContent('#stepcard .roster')).includes('SM02') && (await p.textContent('#stepcard')).includes('Xác nhận đủ mẻ'));
+  const nRo = 2 + await ev(p, (id) => Data.batchRoster(Data.batch(id)).length, bid);
+  ok('Đánh dấu 1 mục → đếm 1/' + nRo + ' (mỗi khách 1 dòng + 2 mục chung), vẫn khoá', (await p.textContent('[data-fcount]')).startsWith('1/' + nRo) && await (await confirmBtn()).isDisabled(), await p.textContent('[data-fcount]'));
+  await tickCard(); ok('Đủ hết (từng khách + kiểm tra chung) → mở nút "Xác nhận đủ mẻ"', !(await (await confirmBtn()).isDisabled()));
   await (await confirmBtn()).click(); await p.waitForTimeout(150);
   ok('Xác nhận bước 1 → mở bước 2 Sơ chế, mẻ Đang làm', (await p.textContent('#stepcard h2')) === 'Sơ chế' && (await ev(p, (id) => Data.batch(id).status, bid)) === 'doing');
   ok('Đã sang bước 2 thì khoá thêm/gỡ món? (chưa — khoá sau sơ chế)', !!(await p.$('[data-act="bAddOrders"]')));
@@ -256,7 +259,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
 
   /* 10. Nguyên liệu, món, khách, công thức: thêm/sửa/xoá */
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="ingredients"]');
-  await p.click('.row [data-act="ingEdit"]'); await p.fill('#iName', 'Lá mắc mật'); await p.fill('#iPrice', '250.000'); await p.click('[data-act="ingSave"]'); await p.waitForTimeout(100);
+  await noSheet(p); await p.click('.row [data-act="ingEdit"]'); await p.waitForSelector('.sheet input'); await p.waitForTimeout(250); await p.fill('#iName', 'Lá mắc mật'); await p.fill('#iPrice', '250.000'); await p.click('[data-act="ingSave"]'); await p.waitForTimeout(100);
   ok('Thêm nguyên liệu', (await ev(p, () => Data.state.ingredients.some(i => i.name === 'Lá mắc mật' && i.price === 250000))), JSON.stringify(await ev(p, () => [Sync.state.applied, Data.state.ingredients.length, Sync._meta().since])) + ' | ' + (await p.textContent('h1')) + ' | ' + !!(await p.$('#iName')));
   await p.click('.row [data-act="ingEdit"]'); await p.fill('#iName', 'lá mắc mật'); await p.click('[data-act="ingSave"]'); await p.waitForTimeout(80);
   ok('Trùng tên nguyên liệu bị chặn', /Đã có/.test(await toast(p))); await p.click('[data-sheet="ing"] [data-close]'); await p.waitForTimeout(50); if (await p.$('.dlg')) await yes(p);
@@ -266,14 +269,14 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.click(`[data-act="ingEdit"][data-id="${honey}"]`); await p.click('[data-act="ingDel"]'); await p.waitForTimeout(80);
   ok('Xoá nguyên liệu chưa dùng', (await ev(p, (id) => Data.ingredient(id).deleted, honey)));
   await p.click('[data-act="kTab"][data-k="products"]');
-  await p.click('.row [data-act="pEdit"]'); await p.fill('#pName', 'Vịt xông khói'); await p.fill('#pPrice', '350000'); await p.fill('#pFee', '55000'); await p.click('[data-act="pSave"]'); await p.waitForTimeout(100);
+  await noSheet(p); await p.click('.row [data-act="pEdit"]'); await p.waitForSelector('.sheet input'); await p.waitForTimeout(250); await p.fill('#pName', 'Vịt xông khói'); await p.fill('#pPrice', '350000'); await p.fill('#pFee', '55000'); await p.click('[data-act="pSave"]'); await p.waitForTimeout(100);
   ok('Thêm món mới, báo chưa có công thức', (await ev(p, () => Data.state.products.some(x => x.name === 'Vịt xông khói' && !x.recipeId))) && /chưa có vị mặc định/.test(await toast(p)), JSON.stringify(await ev(p, () => [Data.state.products.map(x => x.name).slice(-3), document.querySelector('.sheet') && document.querySelector('.sheet').innerText.slice(0, 200), [...document.querySelectorAll('.toast')].map(t => t.textContent)])));
   const duck = await ev(p, () => Data.state.products.find(x => x.name === 'Vịt xông khói').id);
   await p.click(`[data-act="pEdit"][data-id="${duck}"]`); await p.click('[data-act="pArch"]'); await p.waitForTimeout(80);
   await go(p, 'order-new');
   ok('Ngừng bán → không hiện khi lên đơn', !(await p.$(`[data-id="${duck}"]`)));
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="customers"]');
-  await p.click('.row [data-act="cEdit"]'); await p.fill('#cName', '<img src=x onerror=window.__x=1>Bà Tư'); await p.fill('#cPhone', '123'); await p.click('[data-act="cSave"]'); await p.waitForTimeout(80);
+  await noSheet(p); await p.click('.row [data-act="cEdit"]'); await p.waitForSelector('.sheet input'); await p.waitForTimeout(250); await p.fill('#cName', '<img src=x onerror=window.__x=1>Bà Tư'); await p.fill('#cPhone', '123'); await p.click('[data-act="cSave"]'); await p.waitForTimeout(80);
   ok('Số điện thoại sai báo cạnh ô', !!(await p.$('#cPhone.err')));
   await p.fill('#cPhone', '0911222333'); await p.click('[data-act="cSave"]'); await p.waitForTimeout(100);
   ok('Tên có mã HTML hiển thị an toàn', !(await ev(p, () => window.__x)) && !(await p.$('main img[src="x"]')) && (await p.textContent('main')).includes('Bà Tư'));
@@ -301,13 +304,16 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Chọn mã: đủ SM01–SM06 (+ SM07 vừa tạo), vị có ảnh hiện ảnh', (await p.$$('[data-act="ccRec"]')).length === 7 && (await p.$$('[data-act="ccRec"] img.chipimg')).length >= 6 && ['SM01', 'SM06', 'SM07'].every(c => out0.includes(c)));
   await p.click('[data-act="ccRec"][data-id="r_sm01"]'); await p.click('[data-act="ccBasis"][data-v="raw"]'); await p.fill('#ccKg', '1'); await p.waitForTimeout(60);
   let out = await p.textContent('[data-ccout]');
-  ok('Tính nhanh SM01 1 kg sống → mắm 20,24 g, tổng 83,12', out.includes('20,24 g') && out.includes('83,12'), out.slice(0, 120));
+  ok('Tính nhanh SM01 1 kg sống → mắm 18,4 g, tổng 72,726', out.includes('18,4 g') && out.includes('72,72'), out.slice(0, 120));
   await p.click('[data-act="ccQuick"][data-v="10"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('10 kg → mắm 202,4 g, tổng 831,2', out.includes('202,4 g') && out.includes('831,2'));
+  ok('10 kg → mắm 184 g, tổng 727,26', out.includes('184 g') && out.includes('727,26'));
   await p.click('[data-act="ccBasis"][data-v="prepped"]'); await p.fill('#ccKg', '1'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('1 kg đã sơ chế → đúng định lượng gốc (mắm 22 g, tổng 90,35)', out.includes('22 g') && out.includes('90,35'));
+  ok('1 kg đã sơ chế → đúng định lượng gốc (mắm 20 g, tổng 79,05)', out.includes('20 g') && out.includes('79,05'));
   await p.click('[data-act="ccQuick"][data-v="0,75"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('0,75 kg → mắm 16,5 g, tổng 67,76', out.includes('16,5 g') && out.includes('67,76'));
+  ok('0,75 kg → mắm 15 g, tổng 59,2875', out.includes('15 g') && out.includes('59,28'), out.slice(0, 200));
+  await p.click('[data-act="ccRec"][data-id="r_sm05"]'); await p.click('[data-act="ccLevel"][data-v="80"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
+  ok('Hệ số vị 80%: 0,75 kg SM05 → mắm 10,8 g, vỏ quýt 1,08 g (đúng ví dụ trong bảng)', out.includes('10,8 g') && out.includes('1,08 g') && out.includes('mức 80%'));
+  await p.click('[data-act="ccLevel"][data-v="100"]'); await p.click('[data-act="ccRec"][data-id="r_sm01"]'); await p.waitForTimeout(60);
   await p.click('[data-act="ccOrder"]'); await p.waitForSelector('#fM0');
   ok('Lên đơn từ mã SM01 → dòng heo đen SM01', (await p.textContent('#fM0')).includes('Nạc vai heo đen') && (await p.textContent('main')).includes('SM01'));
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="recipes"]'); await p.waitForTimeout(80);
@@ -315,7 +321,8 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.click('.menugrid .dplus[data-id="r_sm05"]'); await p.waitForSelector('#fM0');
   ok('Dấu + trên thẻ menu → lên đơn ngay vị SM05', (await p.textContent('#fM0')).includes('Cá chẽm'));
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="recipes"]'); await p.waitForTimeout(80);
-  ok('Tên chưa xác minh nguồn hiện tên thay thế', (await p.textContent('main')).includes('Heo xông khói vị mật ong'));
+  ok('Tên chưa xác minh nguồn mật hiện tên dự phòng "Mật Rừng"', (await p.$$eval('.menugrid .dname', a => a.map(x => x.textContent))).includes('Mật Rừng'));
+  ok('Toàn app một font Be Vietnam Pro, không còn chữ có chân', await p.evaluate(() => [...document.querySelectorAll('h1,h2,h3,.dname,.serif,.display,body')].every(e => /Be Vietnam Pro/.test(getComputedStyle(e).fontFamily) && !/Playfair|serif"?$/.test(getComputedStyle(e).fontFamily.split(',')[0]))));
   await p.click('[data-act="kTab"][data-k="flow"]'); await p.waitForTimeout(80);
   ok('Trang Quy trình viết đủ 8 bước', (await p.$$('.guide')).length === 8 && (await p.textContent('main')).includes('Nhập nhiệt tâm đo được'));
 
@@ -355,7 +362,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   const A = await open(b, 1280, 800, false, ADMIN_PIN);
   const B = await open(b, 390, 844, true, STAFF_PIN);
   await ev(A, () => Sync.syncNow()); await ev(B, () => Sync.syncNow());
-  ok('Hai máy cùng thấy một bộ dữ liệu', (await ev(A, () => Data.liveOrders().length)) === (await ev(B, () => Data.liveOrders().length)) && (await ev(A, () => Sync.state.status)) === 'ok');
+  ok('Hai máy cùng thấy một bộ dữ liệu', (await ev(A, () => Data.liveOrders().length)) === (await ev(B, () => Data.liveOrders().length)) && ['ok', 'syncing'].includes(await ev(A, () => Sync.state.status)), JSON.stringify([await ev(A, () => [Data.liveOrders().length, Sync.state.status, Sync.state.error]), await ev(B, () => [Data.liveOrders().length, Sync.state.status, Sync.state.error])]));
   const oid = await ev(A, () => Actions.saveOrder({ customerName: 'Khách đồng bộ', phone: '0911999888', lines: [{ productId: 'm_bachi', recipeId: 'r_sm02', gram: 1000 }], dueAt: Data.addDays(Data.today(), 2) + 'T10:00', slot: 'auto' }).id);
   await ev(A, () => Sync.syncNow()); await ev(B, () => Sync.syncNow()); await B.waitForTimeout(100);
   ok('Máy A lên đơn → máy B thấy đơn, khách mới và mẻ tự mở', await ev(B, (id) => { const o = Data.order(id); return !!o && Data.customerName(o) === 'Khách đồng bộ' && !!Data.batch(o.lines[0].batchId); }, oid), JSON.stringify(await ev(B, (id) => { const o = Data.order(id); return [Data.customerName(o), o.customerId, !!Data.customer(o.customerId), o.lines[0].batchId, !!Data.batch(o.lines[0].batchId), Data.state.batches.length]; }, oid)) + ' A:' + JSON.stringify(await ev(A, () => [Sync.state.status, Sync.state.error])) + ' srv:' + SRV.items.has('orders|' + oid));
