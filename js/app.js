@@ -206,7 +206,7 @@
     if (!o.cancelled && s.due > 0) acts.push(`<button class="btn" data-act="oPay" data-id="${o.id}">${icon('cash')}Thu tiền</button>`);
     if (!o.deliveredAt) acts.push(o.cancelled ? `<button class="btn" data-act="oCancel" data-id="${o.id}" data-v="0">${icon('undo')}Mở lại đơn</button>` : `<button class="btn danger" data-act="oCancel" data-id="${o.id}" data-v="1">${icon('x')}Huỷ đơn</button>`);
     acts.push(`<button class="btn danger" data-act="oDelete" data-id="${o.id}">${icon('trash')}Xoá</button>`);
-    return App.top(Data.customerName(o), `${App.pill(st)} <span class="muted">· ${(Data.customer(o.customerId) || {}).code ? esc(Data.customer(o.customerId).code) + ' · ' : ''}${esc(o.code)} · tạo ${esc(when(o.createdAt))}</span>`, '#/orders', '', 'Đơn hàng') +
+    return App.top(Data.customerName(o), `${App.pill(st)} <span class="muted">· ${(Data.customer(o.customerId) || {}).code ? esc(Data.customer(o.customerId).code) + ' · ' : ''}<span class="nowrap">${esc(o.code)}</span> · tạo ${esc(when(o.createdAt))}</span>`, '#/orders', '', 'Đơn hàng') +
       `<div class="acts" style="margin-bottom:18px">${acts.join('')}</div>
       ${miss.length ? `<div class="alert bad" style="margin-bottom:14px">${icon('alert')}<div class="grow"><b>Chưa có công thức</b>${miss.map(l => `<div class="row wrap" style="margin-top:6px">${esc(l.name)} chưa chọn vị<button class="btn sm" data-go="#/order-edit/${o.id}">Chọn vị</button><button class="btn sm" data-act="recipeFor" data-id="${l.productId}">Tạo công thức</button></div>`).join('')}</div></div>` : ''}
       <div class="split"><div class="stack">

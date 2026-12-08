@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '4.3.0';
+  const VERSION = '4.4.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */

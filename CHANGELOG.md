@@ -1,4 +1,10 @@
 # CHANGELOG
+## 4.4.0 — 08/12/2026
+- **Không gãy chữ khi máy phóng to cỡ chữ**: chiều cao dòng và điểm ngắt chuyển sang đơn vị tương đối; lưới (thống kê, lịch, menu, mẻ, form) tự giảm số cột theo cỡ chữ; nút, nhãn, chip xuống dòng theo từ, không bẻ giữa chữ; mã vị, mã khách, mã đơn, số + đơn vị luôn liền một khối.
+- Lịch: "Hôm nay" và "14 ngày tới" xếp chồng trên điện thoại; tiêu đề tháng không vỡ chữ.
+- Tính gia vị: nhóm "Nhập theo" thành danh sách gọn (hết hình bầu dục), bảng gia vị trên điện thoại chỉ còn cột Cần cân, định mức ghi nhỏ dưới tên.
+- Thanh tab dưới: nhãn xuống 2 dòng theo từ thay vì bị cắt "Hôm …".
+- Bộ kiểm tra mới tests/ui-scale.test.js: 7 cỡ màn × cỡ chữ 100–160%, 15 màn hình — 0 lỗi tràn, cắt, bẻ giữa chữ.
 ## 4.3.0 — 08/12/2026
 - **Bảng 6 vị mới (bản thử nội bộ)**: SM01 Hương Rừng Nguyên Bản · SM02 Mật Rừng Tây Nguyên (tên dự phòng "Mật Rừng" tới khi xác nhận nguồn mật) · SM03 Hương Rừng Tiêu Đỏ · SM04 Hương Rừng Sả Riềng · SM05 Hương Quýt Rừng · SM06 Hương Rừng Sồi Trầm. Định lượng g/kg đã sơ chế và bốn tầng hương theo bảng. Dữ liệu đang dùng tự nâng cấp một lần và đồng bộ cho mọi máy.
 - **Hệ số vị** trong Tính gia vị (80–120%): gram cần cân = g/kg × kg đã sơ chế × hệ số vị. Đúng ví dụ: 0,75 kg SM05 ở 80% → mắm 10,80 g, vỏ quýt 1,08 g.
