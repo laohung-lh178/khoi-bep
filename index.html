@@ -32,7 +32,7 @@
   App.render();
   if (window.Sync && Data.role) Sync.syncNow();
   window.addEventListener('storage', function (e) { if (e.key === Data.KEY && !App.dirty) { Data.load(); App.refresh(); } });
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.addEventListener('load', function () { var had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {}); navigator.serviceWorker.addEventListener('controllerchange', function () { if (!had) return; had = false; if (window.App && App.dirty) { if (window.UI) UI.toast('Có bản cập nhật mới — lưu xong rồi tải lại trang'); return; } location.reload(); }); });
 })();
 </script>
 </body>
