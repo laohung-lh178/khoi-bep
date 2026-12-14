@@ -671,3 +671,20 @@ table.t td:first-child { min-width: 6.5em; }
 .qa { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .qa-b { font-size: 12.5px; word-break: keep-all; }
 @media (max-width: 47.9375em) { .qa-i { width: 52px; height: 52px; } }
+
+/* v5 · phiếu mẻ theo SOP */
+.cutbox { background: var(--c-paper-2); border: 1px solid var(--c-line-2); border-radius: 16px; padding: 12px 14px; margin-top: 10px; }
+.tri { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); gap: 8px; margin-top: 8px; }
+.tri > span { display: grid; gap: 2px; background: var(--c-paper); border-radius: 12px; padding: 8px 10px; font-weight: 600; font-size: 14px; line-height: 1.3; }
+.tri > span small { font-weight: 500; color: var(--ink3); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+.tri > span.safe { background: var(--ok-soft); color: var(--ok); }
+.fval.sub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.input.sm { min-height: 36px; padding: 4px 10px; }
+.gsec { display: flex; gap: 14px; align-items: flex-start; }
+.gsec h3 { margin: 2px 0 10px; }
+.gnum { flex: none; width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center; background: var(--c-olive); color: #fff; font-weight: 700; }
+.gfig { margin: 0; }
+.gfig img { width: 100%; max-width: 360px; height: auto; display: block; border-radius: 14px; border: 1px solid var(--c-line-2); }
+.gfig figcaption { font-size: 13.5px; margin-top: 8px; line-height: 1.45; }
+.tri > span.warnbox { background: var(--warn-soft); color: var(--warn); }
+.cutcard .tri { margin-top: 10px; }

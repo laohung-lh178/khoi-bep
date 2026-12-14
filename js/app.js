@@ -54,7 +54,7 @@
   }
   /** Ảnh món theo mã vị; không có ảnh thì dùng biểu tượng. */
   App.pic = (rc, p, cls = 'thumb') => rc && rc.photo ? `<img class="${cls}" src="${esc(rc.photo)}" alt="${esc((rc.code || '') + ' ' + Data.rDisplay(rc))}" loading="lazy">` : dish(p || { kind: rc ? rc.kind : 'thit' });
-  App.priceFrom = (rc) => { const ps = (rc.meats || []).map(id => Data.product(id)).filter(p => p && !p.archived); return ps.length ? Math.min(...ps.map(p => p.price || 0)) : null; };
+  App.priceFrom = (rc) => { const ps = (rc.meats || []).map(id => Data.product(id)).filter(p => p && !p.archived && p.price > 0 && !p.priceTBD); return ps.length ? Math.min(...ps.map(p => p.price || 0)) : null; };
   /** Thẻ món kiểu menu ảnh (ref: ảnh + tên trên nền tối + nút tròn). */
   App.dishCard = (rc, opts = {}) => { const pf = App.priceFrom(rc); return `<div class="dcard ${opts.small ? 'sm' : ''}"><button class="dcard-hit" data-go="#/recipe/${rc.id}" aria-label="Xem ${esc(rc.code)} ${esc(Data.rDisplay(rc))}"></button>${App.pic(rc, null, 'dcard-img')}<span class="dcode">${esc(rc.code)}</span><div class="dcap"><div class="dname">${esc(Data.rDisplay(rc))}</div>${pf != null ? `<div class="dprice">từ ${money(pf)}/kg</div>` : ''}</div>${opts.add !== false ? `<button class="dplus" data-act="${opts.addAct || 'menuOrder'}" data-id="${rc.id}" aria-label="Lên đơn ${esc(rc.code)}">${icon('plus')}</button>` : ''}</div>`; };
   App.top = (title, sub = '', back = '', right = '', eyebrow = '') => `<div class="top"><div class="grow">${back ? `<button class="back" data-go="${esc(back)}">${icon('back')}Quay lại</button>` : ''}${eyebrow ? `<div class="eyebrow">${eyebrow}</div>` : ''}<h1>${esc(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${right ? `<div class="acts">${right}</div>` : ''}</div>`;
@@ -76,12 +76,15 @@
   App.slotInfo = function (c, why) {
     if (!c) return '';
     const cap = Data.plan().capKg; const after = c.load + c.kg;
+    if (c.readyAt == null || why === 'unknown') return `<div class="slotinfo warn"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · chưa ước được giờ xong</div></div></div><div class="small" style="margin-top:6px">Phần cắt này giờ xông còn "chờ xác lập bằng mẻ thử" — xếp vào mẻ sớm nhất còn chỗ, giao theo nhiệt tâm thực đo, nên hẹn giao rộng.</div></div>`;
     const tone = why === 'late' || !c.fits ? 'bad' : (after > cap ? 'warn' : 'ok');
     const mates = (c.mates || []).length;
     const msg = !c.fits ? 'Không kịp giờ giao — xong khoảng ' + App.hmDay(c.readyAt) + '. Nên hẹn giao muộn hơn.' : after > cap ? 'Mẻ sẽ vượt sức chứa (' + num(after) + '/' + num(cap) + ' kg sống).' : 'Kịp giờ giao · mẻ còn chỗ (' + num(after) + '/' + num(cap) + ' kg sống).';
     const group = mates && c.fits ? `<div class="small" style="margin-top:4px">${icon('check', 'i')} Tự gom chung với ${mates} đơn cùng nguyên liệu, cùng vị trong mẻ này.</div>` : '';
     return `<div class="slotinfo ${tone}"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · xong khoảng ${esc(App.hmDay(c.readyAt))}</div></div></div><div class="small" style="margin-top:6px">${esc(msg)}</div>${group}</div>`;
   };
+  /** Tên người đang làm trên máy này (nhớ để điền sẵn ở phiếu mẻ). */
+  App.who = (v) => { try { if (v !== undefined) localStorage.setItem('khoibep-who', v); return localStorage.getItem('khoibep-who') || ''; } catch (e) { return v || ''; } };
   App.render = function () {
     const route = App.route(); App.cur = route; lastHash = location.hash || lastHash;
     if (route.name !== 'orderform' && App.resetForm) App.resetForm();
@@ -224,7 +227,7 @@
         <div class="card"><h3>Thời gian</h3><div class="sum">
           ${hasCust ? `<div><span>${icon('box', 'i')} Nhận nguyên liệu khách</span><span class="bold">${esc(when(o.receiveAt))}</span></div><div><span class="muted">${o.receivedAt ? '✓ Đã nhận lúc ' + esc(when(o.receivedAt)) : 'Chưa nhận'}</span><button class="btn sm" data-act="oReceived" data-id="${o.id}" data-v="${o.receivedAt ? 0 : 1}">${o.receivedAt ? 'Bỏ đánh dấu' : 'Đã nhận'}</button></div>` : ''}
           <div><span>${icon('truck', 'i')} Hẹn giao</span><span class="bold">${esc(when(o.dueAt))}</span></div>
-          ${(() => { const bs = Data.orderBatches(o); if (!o.lines.some(l => Data.needsBatch(Data.product(l.productId)))) return ''; return bs.map(b => { const rd = Data.batchReady(b); const okT = !o.dueAt || rd <= o.dueAt; return `<div><span>${icon('flame', 'i')} <a href="#/batch/${b.id}">${esc(b.name)}</a></span><span class="bold" style="${okT ? '' : 'color:var(--bad)'}">xong ~${esc(App.hmDay(rd))}</span></div>`; }).join('') || `<div><span style="color:var(--warn)">${icon('flame', 'i')} Chưa xếp mẻ</span><span></span></div>`; })()}
+          ${(() => { const bs = Data.orderBatches(o); if (!o.lines.some(l => Data.needsBatch(Data.product(l.productId)))) return ''; return bs.map(b => { const rd = Data.batchReady(b); const okT = !rd || !o.dueAt || rd <= o.dueAt; return `<div><span>${icon('flame', 'i')} <a href="#/batch/${b.id}">${esc(b.name)}</a></span><span class="bold" style="${okT ? '' : 'color:var(--bad)'}">${rd ? 'xong ~' + esc(App.hmDay(rd)) : 'giờ xong chờ xác lập'}</span></div>`; }).join('') || `<div><span style="color:var(--warn)">${icon('flame', 'i')} Chưa xếp mẻ</span><span></span></div>`; })()}
           ${!o.cancelled && !o.deliveredAt && o.lines.some(l => Data.needsBatch(Data.product(l.productId))) ? (() => { const sg = Data.suggestSlot({ dueAt: o.dueAt, receiveAt: o.receiveAt, lines: o.lines, orderId: o.id }); return `<div style="display:block"><label class="lbl" for="oMove">Chuyển cả đơn sang mẻ</label><select id="oMove" class="input" style="margin-top:6px" data-ch="oMove" data-id="${o.id}"><option value="-">— Giữ nguyên —</option>${App.slotOptions(sg, '-')}</select></div>`; })() : ''}
           ${o.deliveredAt ? `<div><span class="muted">Đã giao</span><span style="color:var(--ok)" class="bold">${esc(when(o.deliveredAt))}</span></div>` : ''}</div></div>
         <div class="card"><h3>Tiền</h3><div class="ringrow"><div class="ring" style="--p:${s.total ? Math.round(s.paid / s.total * 100) : 0}"><div><b class="num">${money(s.total)}</b><span>${s.due ? 'còn ' + money(s.due) : 'đã thu đủ'}</span></div></div><div class="small muted">Đã thu ${money(s.paid)}<br>${s.total ? Math.round(s.paid / s.total * 100) : 0}% tổng đơn</div></div><div class="sum">${o.lines.map(l => `<div><span class="muted">${esc(l.name)}</span><span>${money(Data.lineMoney(l))}</span></div>`).join('')}${o.discount ? `<div><span class="muted">Giảm giá</span><span>−${money(o.discount)}</span></div>` : ''}<div class="big"><span>Tổng</span><span>${money(s.total)}</span></div>
@@ -294,7 +297,7 @@
   };
   App.after.orderform = () => fSum();
   function recipeOptions(kind, sel) {
-    const rs = D().recipes.filter(r => !r.deleted && r.kind === kind);
+    const rs = D().recipes.filter(r => !r.deleted && (r.kind === kind || r.kind === 'chung'));
     const grp = (g, n) => { const x = rs.filter(r => (r.group || 'nen') === g); return x.length ? `<optgroup label="${n}">${x.map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(Data.rLabel(r))}${r.status === 'duyet' ? '' : ' (thử)'}</option>`).join('')}</optgroup>` : ''; };
     return `<option value="">— Chưa chọn vị / chưa có công thức —</option>` + grp('sm', 'Vị hương rừng SM') + grp('nen', 'Công thức nền') + grp('khac', 'Khác');
   }
@@ -404,10 +407,10 @@
   };
   ACT.fAddRec = (el) => {
     const rc = Data.recipe(el.dataset.id); const opts = (rc.meats || []).map(id => Data.product(id)).filter(p => p && !p.archived);
-    const p = opts[0] || D().products.find(x => !x.archived && x.kind === rc.kind);
+    const p = opts[0] || D().products.find(x => !x.archived && Data.kindOk(rc, x));
     if (!p) return err('Chưa có nguyên liệu chính cho vị này. Thêm ở Menu → Nguyên liệu chính.');
     F.lines.push({ productId: p.id, name: p.name, unit: 'kg', owner: 'MINE', kgText: '', qty: 1, priceText: String(p.price || 0), note: '', recipeId: rc.id });
-    redrawLines(); const inp = document.getElementById('fKg' + (F.lines.length - 1)); if (inp) inp.focus(); toast('Đã thêm ' + rc.code + ' · ' + Data.rDisplay(rc));
+    redrawLines(); const inp = document.getElementById('fKg' + (F.lines.length - 1)); if (inp) inp.focus(); toast(p.priceTBD ? `Đã thêm ${rc.code} · ${p.name} — món chưa có giá, nhập giá tay hoặc đặt ở Menu → Bảng giá` : 'Đã thêm ' + rc.code + ' · ' + Data.rDisplay(rc));
   };
   CHG.fMeat = (el) => { const l = F.lines[Number(el.dataset.i)]; const p = Data.product(el.value); l.productId = p.id; l.name = p.name; l.priceText = String(l.owner === 'CUSTOMER' ? p.fee || 0 : p.price || 0); redrawLines(); };
   ACT.fRm = (el) => { F.lines.splice(Number(el.dataset.i), 1); redrawLines(); };

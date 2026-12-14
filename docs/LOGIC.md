@@ -54,3 +54,10 @@ Mẻ = (ngày, ca). Vòng đời: (tự mở khi xếp đơn) Đã lên lịch �
 - Chỉ nhận/gỡ món khi chưa qua sơ chế. Chỉ dời ca khi chưa bắt đầu, và ca đích trống.
 - Mẻ tự mở mà hết món, không có món làm thêm → tự xoá.
 - Lựa chọn mẻ khi lưu đơn: Tự xếp (mặc định đơn mới) · Giữ mẻ hiện tại (mặc định khi sửa; món mới vào cùng mẻ) · một ca cụ thể · Để chờ.
+
+## v5.0 — SOP phần cắt, phiếu mẻ 9 bước, bảng giá
+- Vị (SM) tách khỏi hồ sơ phần cắt. Món → cutId → hồ sơ: ướp, nhiệt khoang, giờ xông thử (null = chờ xác lập), điểm đo, ngưỡng an toàn, nghỉ, kết cấu.
+- Mẻ: 9 bước; mỗi bước bắt buộc tên người làm. Đo chín: mọi điểm bắt buộc ≥ ngưỡng, đủ nghỉ; điểm thấp → b.hold (cook). Làm nguội: 3 mốc 57/21/5°C; vượt 2 h / 6 h → b.hold (cool). QC: không duyệt khi đang giữ; QC ≠ người đo chín/làm nguội; QC không xuất → huỷ mẻ, món về chờ xếp.
+- Mẻ có phần cắt chờ xác lập: không có giờ xong, gợi ý ca sớm nhất còn chỗ (why = unknown).
+- Bảng giá: chỉ admin áp giá vào món (Actions.setPrice), nhân viên xem và tính. Giá cũ trên đơn đã lưu không đổi.
+- Ghi mẻ thử ở màn hướng dẫn lưu trên máy (chưa đồng bộ); dữ liệu mẻ thật nằm trong phiếu mẻ.

@@ -12,7 +12,7 @@ const CHECK = `(() => { const W = innerWidth; const out = [];
     while ((m = re.exec(n.textContent))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const rects = [...r.getClientRects()].filter(x => x.width > 0); if (!/[–°]/.test(m[0]) && rects.length > 1 && Math.abs(rects[0].top - rects[rects.length - 1].top) > 4) { out.push('BẺ GIỮA CHỮ: "' + m[0] + '" trong ' + el.tagName + '.' + [...el.classList].join('.')); } } }
   return [...new Set(out)]; })()`;
 (async () => {
-  const b = await chromium.launch(); const routes = ['today', 'orders', 'order-new', 'batches', 'calendar', 'kitchen', 'kitchen:calc', 'kitchen:flow', 'kitchen:ingredients', 'kitchen:products', 'kitchen:customers', 'kitchen:data', 'recipe/r_sm02', 'BATCH', 'ORDER'];
+  const b = await chromium.launch(); const routes = ['today', 'orders', 'order-new', 'batches', 'calendar', 'kitchen', 'kitchen:calc', 'kitchen:flow', 'kitchen:ingredients', 'kitchen:products', 'kitchen:customers', 'kitchen:data', 'kitchen:guide', 'kitchen:cuts', 'kitchen:price', 'recipe/r_sm02', 'BATCH', 'BATCHDOING', 'ORDER'];
   const shots = process.argv[2] === 'shots';
   let total = 0;
   for (const [w, k] of [[360, 1], [320, 1.3], [390, 1.3], [390, 1.6], [280, 1], [768, 1.3], [1280, 1.6]]) {
@@ -26,6 +26,7 @@ const CHECK = `(() => { const W = innerWidth; const out = [];
     for (const r of routes) {
       let url = r;
       if (r === 'BATCH') url = 'batch/' + await p.evaluate(() => Data.liveBatches().find(x => x.status === 'planned').id);
+      if (r === 'BATCHDOING') url = 'batch/' + await p.evaluate(() => (Data.liveBatches().find(x => x.status === 'doing') || Data.liveBatches()[0]).id);
       if (r === 'ORDER') url = 'order/' + await p.evaluate(() => Data.liveOrders()[0].id);
       const [route, tab] = url.split(':');
       await p.goto(BASE + '#/' + route); await p.reload(); await p.waitForSelector('main'); await p.waitForTimeout(200);

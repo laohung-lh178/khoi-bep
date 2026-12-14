@@ -31,7 +31,7 @@
       const cu = o ? Data.customer(o.customerId) : null;
       return `<div class="sc-row">${o ? `<a class="bold" href="#/order/${o.id}">${cu && cu.code ? `<span class="kcode">${esc(cu.code)}</span> ` : ''}${esc(Data.customerName(o))}</a><span class="xs muted">giao ${esc(o.dueAt ? App.hmDay(o.dueAt) : 'chưa hẹn')}</span>` : `<span class="bold">Làm sẵn để bán</span><span></span>`}<div class="chips" style="gap:4px;grid-column:1/-1">${items}</div></div>`; }).join('');
     const pct = Math.min(100, Math.round(kg / cap * 100));
-    return `<div class="card slotcard st-${b.status}"><div class="sc-h"><div class="grow"><div class="eyebrow">${esc(sd.time)} → xong ~${esc(Data.batchReady(b).slice(11))}${Data.batchReady(b).slice(0, 10) !== day ? ' hôm sau' : ''}</div><h3 class="serif"><a href="#/batch/${b.id}">${esc(b.customName ? b.name : sd.name)}</a></h3></div>${bpill(b)}</div>
+    return `<div class="card slotcard st-${b.status}"><div class="sc-h"><div class="grow"><div class="eyebrow">${esc(sd.time)} → ${(() => { const r = Data.batchReady(b); return r ? 'xong ~' + esc(r.slice(11)) + (r.slice(0, 10) !== day ? ' hôm sau' : '') : 'giờ xong chờ xác lập'; })()}</div><h3 class="serif"><a href="#/batch/${b.id}">${esc(b.customName ? b.name : sd.name)}</a></h3></div>${bpill(b)}</div>
       <div class="load ${kg > cap ? 'over' : ''}" aria-label="Đã dùng ${num(kg)} trên ${num(cap)} kg"><i style="width:${pct}%"></i></div><div class="xs muted" style="margin-top:4px">${num(kg)}/${num(cap)} kg sống · ${Object.keys(byOrder).filter(k => k !== '_extra').length} khách${bd.missing.length ? ' · <b style="color:var(--bad)">thiếu công thức</b>' : ''}</div>
       ${compact ? '' : `<div class="sc-list">${rows || '<div class="small muted">Chưa có món.</div>'}</div>`}
       ${b.status === 'doing' || b.status === 'done' ? `<div class="prog" style="margin-top:10px">${FLW.map(st => `<i class="${b.flow.done[st.key] ? 'on' : ''}"></i>`).join('')}</div><div class="xs muted" style="margin-top:4px">${b.status === 'done' ? 'Đã xong 8/8 bước' : 'Bước ' + (fi + 1) + '/8: ' + esc(FLW[fi].title)}</div>` : ''}
@@ -62,12 +62,12 @@
     const p = Data.plan();
     const ctx = sheet({ title: 'Giờ các mẻ trong ngày', id: 'plan', body: `<div class="stack" style="gap:10px">${p.slots.map((x, i) => `<div class="fgrid"><div class="field"><label for="plN${i}">Tên mẻ ${i + 1}</label><input id="plN${i}" class="input" value="${esc(x.name)}"></div><div class="field"><label for="plT${i}">Giờ bắt đầu</label><input id="plT${i}" type="time" class="input" value="${esc(x.time)}"></div></div>`).join('')}
       <div class="fgrid"><div class="field"><label for="plCap">Sức chứa mỗi mẻ</label><div class="unit-wrap"><input id="plCap" class="input" inputmode="decimal" value="${num(p.capKg)}"><span class="u">kg sống</span></div></div><div class="field"><label for="plBuf">Xong trước giờ giao ít nhất</label><div class="unit-wrap"><input id="plBuf" class="input" inputmode="numeric" value="${p.bufferMin}"><span class="u">phút</span></div></div>
-      <div class="field"><label for="plPrep">Kiểm, sơ chế, cân gia vị</label><div class="unit-wrap"><input id="plPrep" class="input" inputmode="numeric" value="${p.prepMin}"><span class="u">phút</span></div></div><div class="field"><label for="plFin">Lò, xông, nguội, đóng gói</label><div class="unit-wrap"><input id="plFin" class="input" inputmode="numeric" value="${p.finishMin}"><span class="u">phút</span></div></div></div>
-      <div class="hint">Giờ xong của mẻ = giờ bắt đầu + sơ chế + ướp tối thiểu (lâu nhất trong mẻ) + lò đến đóng gói. App dùng giờ xong này để tự chọn mẻ cho đơn.</div></div>`, foot: `<button class="btn pri" data-act="planSave">Lưu</button>` });
+      <div class="field"><label for="plPrep">Kiểm, sơ chế, cân gia vị</label><div class="unit-wrap"><input id="plPrep" class="input" inputmode="numeric" value="${p.prepMin}"><span class="u">phút</span></div></div><div class="field"><label for="plFin">Giờ xông dự phòng (món chưa có hồ sơ)</label><div class="unit-wrap"><input id="plFin" class="input" inputmode="numeric" value="${p.finishMin}"><span class="u">phút</span></div></div><div class="field"><label for="plCool">Làm nguội, QC, đóng gói</label><div class="unit-wrap"><input id="plCool" class="input" inputmode="numeric" value="${p.coolMin != null ? p.coolMin : 120}"><span class="u">phút</span></div></div></div>
+      <div class="hint">Giờ xong của mẻ = giờ bắt đầu + sơ chế + ướp tối thiểu + giờ xông lâu nhất theo hồ sơ phần cắt + làm nguội. Phần cắt "chờ xác lập" không có giờ xong ước tính. App dùng giờ xong này để tự chọn mẻ cho đơn.</div></div>`, foot: `<button class="btn pri" data-act="planSave">Lưu</button>` });
     App.st.plan = ctx;
   };
   ACT.planSave = (btn) => run(btn, () => { const ctx = App.st.plan; const $ = (q) => ctx.el.querySelector(q); const P = Data.plan(); const n = (q) => { const r = Data.parseNum($(q).value); if (!r.ok) throw new Error(r.error); return r.value; };
-    Actions.savePlan({ slots: P.slots.map((x, i) => ({ name: $('#plN' + i).value, time: $('#plT' + i).value })), capKg: n('#plCap'), bufferMin: n('#plBuf'), prepMin: n('#plPrep'), finishMin: n('#plFin') }); ctx.close(true); App.refresh(); }, 'Đã lưu giờ các mẻ');
+    Actions.savePlan({ slots: P.slots.map((x, i) => ({ name: $('#plN' + i).value, time: $('#plT' + i).value })), capKg: n('#plCap'), bufferMin: n('#plBuf'), prepMin: n('#plPrep'), finishMin: n('#plFin'), coolMin: n('#plCool') }); ctx.close(true); App.refresh(); }, 'Đã lưu giờ các mẻ');
 
   /* Form mẻ (tạo / dời lịch / gán đơn) */
   App.batchForm = function (b, opt = {}) {
@@ -111,14 +111,14 @@
     let items = ''; let n = 0;
     if (key === 'weigh') {
       const gs = bd.groups.filter(g => g.recipe);
-      items = gs.map(g => `<div class="lbl" style="margin:12px 2px 6px">${esc(g.label)} · ${num(g.prepped, 3)} kg ${g.prepActual ? 'sơ chế thực' : 'sơ chế dự kiến'} · “${esc(Data.rDisplay(g.recipe))}”</div>` + g.spices.map(sp => box(n++, esc(sp.name), `<b class="num" style="font-size:18px">${num(sp.need, 1)} ${esc(sp.unit)}</b>`)).join('')).join('');
+      items = st.checks.map(c => box(n++, esc(c))).join('') + gs.map(g => `<div class="row wrap between" style="margin:14px 2px 6px;gap:8px"><span class="lbl" style="margin:0">${esc(g.label)} · ${num(g.prepped, 3)} kg ${g.prepActual ? 'sơ chế thực' : 'sơ chế dự kiến'} · “${esc(Data.rDisplay(g.recipe))}”${g.recipe.version ? ` · ${esc(g.recipe.version)}` : ''}</span><label class="row" style="gap:6px"><span class="small muted">Hệ số vị</span><select class="input sm" style="width:auto;min-height:36px" data-ch="fvalt" data-f="level" data-p="${esc(g.key)}" ${isCur ? '' : 'disabled'}>${[0.8, 0.9, 1, 1.1, 1.2].map(v => `<option value="${v}" ${Math.abs((g.level || 1) - v) < 1e-9 ? 'selected' : ''}>${Math.round(v * 100)}%</option>`).join('')}</select></label></div>${g.cut && g.cut.levelHint && (g.level || 1) === 1 ? `<div class="hint" style="margin:0 2px 6px">Hồ sơ "${esc(g.cut.name)}" gợi ý thử ${Math.round(g.cut.levelHint * 100)}% định lượng.</div>` : ''}` + g.spices.map(sp => box(n++, esc(sp.name), `<b class="num" style="font-size:18px">${num(sp.need, 1)} ${esc(sp.unit)}</b>`)).join('')).join('');
       if (bd.missing.length) items += `<div class="alert bad" style="margin-top:10px">${icon('alert')}<div class="grow"><b>Chưa có công thức — chưa cân được:</b>${bd.missing.map(p => `<div class="row wrap" style="margin-top:6px">${esc(p.name)}<button class="btn sm" data-act="recipeFor" data-id="${p.id}">Tạo công thức</button></div>`).join('')}</div></div>`;
     } else if (key === 'check') {
       const rs = Data.batchRoster(b); const rd = Data.batchReady(b);
       const kg = rs.reduce((a, r) => a + r.items.reduce((x, it) => x + it.kg, 0), 0);
       const rbox = (r) => { const k = 'r:' + r.key; const on = isDone || ch[k]; return `<label class="check fcheck roster ${on ? 'ticked' : ''}"><input type="checkbox" data-ch="fcheck" data-k="check" data-i="${esc(k)}" ${on ? 'checked' : ''} ${isCur ? '' : 'disabled'}><span class="grow"><span class="row wrap" style="gap:6px">${r.code ? `<span class="kcode">${esc(r.code)}</span>` : ''}<b>${esc(r.name)}</b>${r.orderCode ? `<span class="xs muted">${esc(r.orderCode)}</span>` : ''}${r.dueAt ? `<span class="xs ${r.late ? '' : 'muted'}" style="${r.late ? 'color:var(--bad);font-weight:600' : ''}">· giao ${esc(App.hmDay(r.dueAt))}${r.late ? ' — mẻ xong trễ' : ''}</span>` : ''}</span>
         <span class="chips" style="gap:4px;margin-top:6px">${r.items.map(it => `<span class="tag ${it.owner === 'CUSTOMER' ? 'cust' : ''}">${esc(it.recipe ? it.recipe.code : '?')} · ${esc(it.product ? it.product.name : '')} · ${num(it.kg)} kg${it.owner === 'CUSTOMER' ? ' (khách mang)' : ''}</span>`).join('')}</span></span></label>`; };
-      items = `<div class="rosterhead"><div><b>${rs.filter(r => r.order).length}</b><span>khách</span></div><div><b>${num(kg)}</b><span>kg</span></div><div><b>~${esc(rd.slice(11))}</b><span>xong ${rd.slice(0, 10) === b.day ? 'trong ngày' : 'hôm sau'}</span></div></div>
+      items = `<div class="rosterhead"><div><b>${rs.filter(r => r.order).length}</b><span>khách</span></div><div><b>${num(kg)}</b><span>kg</span></div><div><b>${rd ? '~' + esc(rd.slice(11)) : '—'}</b><span>${rd ? 'xong ' + (rd.slice(0, 10) === b.day ? 'trong ngày' : 'hôm sau') : 'giờ xông chờ xác lập'}</span></div></div>
         <div class="lbl" style="margin:12px 2px 6px">Đánh dấu khi hàng của khách đã đủ, đúng nguyên liệu và vị</div>${rs.map(rbox).join('')}
         <div class="lbl" style="margin:12px 2px 6px">Kiểm tra chung</div>` + st.checks.map(c => box(n++, esc(c))).join('');
       n += rs.length;
@@ -128,15 +128,42 @@
     }
     let inputs = '';
     if (st.input === 'prepKg') inputs = `<div class="lbl" style="margin:14px 2px 6px">Kg sau sơ chế (cân thực)</div>` + bd.groups.map(g => `<div class="row fval">${App.pic(g.recipe, g.product)}<div class="grow"><b>${esc(g.label)}</b><div class="small muted">${num(g.raw)} kg sống · dự kiến ${num(g.prepEst || g.raw, 3)} kg</div></div><div class="unit-wrap" style="width:130px"><input class="input num" style="text-align:right" inputmode="decimal" value="${f.prepKg[g.key] != null ? num(f.prepKg[g.key], 3) : ''}" placeholder="${num(g.prepEst || g.raw, 2)}" data-in="fval" data-ch="fvalc" data-f="prepKg" data-p="${g.key}" ${isCur ? '' : 'disabled'} aria-label="Kg sau sơ chế ${esc(g.label)}"><span class="u">kg</span></div></div>`).join('');
-    if (st.input === 'core') inputs = `<div class="lbl" style="margin:14px 2px 6px">Nhiệt tâm đo được</div>` + bd.groups.map(g => { const t = f.core[g.key]; const okT = t != null && t >= (g.coreTemp || 63); return `<div class="row fval">${App.pic(g.recipe, g.product)}<div class="grow"><b>${esc(g.label)}</b><div class="small ${t != null && !okT ? '' : 'muted'}" style="${t != null && !okT ? 'color:var(--bad)' : ''}">Cần ≥ ${g.coreTemp || 63}°C${t != null ? (okT ? ' · đạt' : ' · chưa đạt, nướng tiếp') : ''}</div></div><div class="unit-wrap" style="width:120px"><input class="input num ${t != null && !okT ? 'err' : ''}" style="text-align:right" inputmode="decimal" value="${t != null ? num(t, 1) : ''}" placeholder="°C" data-in="fval" data-ch="fvalc" data-f="core" data-p="${g.key}" ${isCur ? '' : 'disabled'} aria-label="Nhiệt tâm ${esc(g.label)}"><span class="u">°C</span></div></div>`; }).join('');
+    const cutLine = (g) => g.cut ? `<div class="xs muted">Hồ sơ: ${esc(g.cut.name)}${g.cut.status === 'cho' ? ' · <b style="color:var(--warn)">giờ xông chờ xác lập</b>' : ''}</div>` : `<div class="xs" style="color:var(--warn)">Chưa có hồ sơ phần cắt — dùng ngưỡng chung</div>`;
+    if (st.input === 'prepKg') inputs += bd.groups.filter(g => g.cut && g.cut.bone).map(g => `<div class="fval sub"><div class="grow"><b>${esc(g.label)}</b> <span class="small muted">· phần có xương</span></div><select class="input" style="max-width:15em" data-ch="fvalt" data-f="basis" data-p="${esc(g.key)}" ${isCur ? '' : 'disabled'} aria-label="Cơ sở cân ${esc(g.label)}"><option value="">— Cơ sở cân —</option><option value="co" ${f.basis[g.key] === 'co' ? 'selected' : ''}>Cân nguyên phần còn xương</option><option value="rut" ${f.basis[g.key] === 'rut' ? 'selected' : ''}>Cân đã rút xương</option></select><div class="unit-wrap" style="width:8em"><input class="input num" style="text-align:right" inputmode="decimal" value="${f.thick[g.key] != null ? num(f.thick[g.key], 1) : ''}" placeholder="dày" data-in="fval" data-f="thick" data-p="${esc(g.key)}" ${isCur ? '' : 'disabled'} aria-label="Độ dày lớn nhất ${esc(g.label)}"><span class="u">cm</span></div></div>`).join('');
+    if (key === 'marinate' || key === 'dry') inputs += `<div class="lbl" style="margin:14px 2px 6px">Quy cách xoa và ướp theo phần cắt</div>` + bd.groups.map(g => `<div class="cutbox"><b>${esc(g.label)}</b>${cutLine(g)}${g.cut ? `<div class="small" style="margin-top:4px">${esc(g.cut.rub)}</div><div class="small muted" style="margin-top:4px">Ướp mát ${Data.fmtMin(g.cut.mar[0])}–${Data.fmtMin(g.cut.mar[1])}${g.cut.place ? ' · ' + esc(g.cut.place) : ''}</div>` : ''}</div>`).join('');
+    if (st.input === 'oven') {
+      const ov = f.oven || {};
+      inputs = `<div class="lbl" style="margin:14px 2px 6px">Khung thử theo phần cắt</div>` + bd.groups.map(g => `<div class="cutbox"><b>${esc(g.label)}</b>${cutLine(g)}<div class="tri"><span><small>Nhiệt khoang</small>${g.cab ? g.cab[0] + '–' + g.cab[1] + '°C' : '—'}</span><span><small>Giờ xông thử</small>${g.time ? Data.fmtMin(g.time[0]) + '–' + Data.fmtMin(g.time[1]) : 'Chờ xác lập bằng mẻ thử'}</span></div></div>`).join('') +
+        `<div class="fgrid" style="margin-top:12px"><div class="field"><label>Nhiệt khoang đo ngang vỉ *</label><div class="unit-wrap"><input class="input num" inputmode="decimal" value="${ov.cab != null ? num(ov.cab, 0) : ''}" data-in="fval" data-f="oven" data-p="cab" ${isCur ? '' : 'disabled'}><span class="u">°C</span></div></div><div class="field"><label>Dăm sồi lượt này</label><div class="unit-wrap"><input class="input num" inputmode="decimal" value="${ov.chips != null ? num(ov.chips, 0) : ''}" data-in="fval" data-f="oven" data-p="chips" ${isCur ? '' : 'disabled'}><span class="u">g</span></div></div><div class="field"><label>Số lượt lò</label><input class="input num" inputmode="numeric" value="${ov.runs != null ? num(ov.runs, 0) : ''}" placeholder="1" data-in="fval" data-f="oven" data-p="runs" ${isCur ? '' : 'disabled'}></div></div>`;
+    }
+    if (st.input === 'probes') {
+      const inAt = f.oven && f.oven.inAt;
+      inputs = (b.hold && b.hold.type === 'cook' ? `<div class="alert bad" style="margin:12px 0 0">${icon('alert')}<div class="grow"><b>Mẻ đang bị giữ</b><span class="small">${esc(b.hold.reason)}</span></div></div>` : '') + bd.groups.map(g => {
+        const remind = inAt && g.time ? Data.addMinutes(inAt, g.time[0]) : null;
+        return `<div class="cutbox"><b>${esc(g.label)}</b>${cutLine(g)}
+          <div class="tri"><span><small>Nhiệt khoang</small>${g.cab ? g.cab[0] + '–' + g.cab[1] + '°C' : '—'}</span><span class="safe"><small>Ngưỡng an toàn</small>≥ ${g.coreTemp}°C${g.restMin ? ' + nghỉ ' + g.restMin + ' phút' : ''}</span><span><small>Mục tiêu kết cấu</small>${esc(g.texture || '—')}</span></div>
+          ${remind ? `<div class="xs muted" style="margin-top:6px">${icon('clock', 'i')} Nhắc đo từ ${esc(App.hmDay(remind))} — chỉ là nhắc, chín hay chưa do nhiệt tâm quyết định.</div>` : g.timeUnknown ? `<div class="xs" style="margin-top:6px;color:var(--warn)">Giờ xông chờ xác lập bằng mẻ thử — đo nhiều vị trí, ghi giờ đạt nhiệt.</div>` : ''}
+          ${g.probes.map((pt, i2) => { const k = g.key + '|' + i2; const t = f.probe[k]; const bad = t != null && t < g.coreTemp; return `<div class="row fval"><div class="grow"><span>${esc(pt)}</span><div class="small" data-hint style="${bad ? 'color:var(--bad)' : ''}">${t == null ? 'Bắt buộc' : bad ? 'Chưa đạt — nấu tiếp, đo lại' : 'Đạt'}</div></div><div class="unit-wrap" style="width:7.5em"><input class="input num ${bad ? 'err' : ''}" style="text-align:right" inputmode="decimal" value="${t != null ? num(t, 1) : ''}" placeholder="°C" data-in="fval" data-f="probe" data-p="${esc(k)}" data-min="${g.coreTemp}" ${isCur ? '' : 'disabled'} aria-label="${esc(g.label + ' · ' + pt)}"><span class="u">°C</span></div></div>`; }).join('')}
+          ${g.restMin ? `<div class="row fval"><div class="grow"><span>Thời gian nghỉ sau khi đạt nhiệt</span><div class="small muted">Tối thiểu ${g.restMin} phút</div></div><div class="unit-wrap" style="width:7.5em"><input class="input num" style="text-align:right" inputmode="numeric" value="${f.rest[g.key] != null ? num(f.rest[g.key], 0) : ''}" placeholder="phút" data-in="fval" data-f="rest" data-p="${esc(g.key)}" ${isCur ? '' : 'disabled'} aria-label="Thời gian nghỉ ${esc(g.label)}"><span class="u">ph</span></div></div>` : ''}</div>`; }).join('');
+    }
+    if (st.input === 'cool') {
+      const c = f.cool || {}; const cc = Data.coolCheck(f); const v = (k) => c[k] ? esc(c[k]) : '';
+      inputs = `<div class="fgrid" style="margin-top:12px">${[['t57', 'Lúc tâm còn 57°C (bắt đầu tính)'], ['t21', 'Lúc xuống 21°C (≤ 2 giờ)'], ['t5', 'Lúc xuống ≤ 5°C (≤ 6 giờ tổng)']].map(([k, l]) => `<div class="field"><label>${l}</label><input type="datetime-local" class="input" value="${v(k)}" data-ch="fvalt" data-f="cool" data-p="${k}" ${isCur ? '' : 'disabled'}></div>`).join('')}</div>
+        <div class="hint" style="margin-top:8px" data-coolres>${cc.missing ? 'Ghi đủ 3 mốc.' : cc.order ? 'Các mốc phải theo thứ tự thời gian.' : cc.ok ? `✓ Trong giới hạn: 57→21°C ${Data.fmtMin(cc.a)}, 57→5°C ${Data.fmtMin(cc.z)}.` : `<b style="color:var(--bad)">Vượt giới hạn: ${esc(cc.over)}. Xác nhận bước này sẽ giữ mẻ để QC xử lý.</b>`}</div>`;
+    }
+    if (key === 'pack' && b.hold) inputs = `<div class="alert bad" style="margin:12px 0 0">${icon('alert')}<div class="grow"><b>Mẻ đang bị giữ — QC không duyệt xuất được</b><span class="small">${esc(b.hold.reason)}</span></div>${isCur ? `<button class="btn sm" data-act="qcReject">QC: không xuất</button>` : ''}</div>`;
+
     if (key === 'marinate' || key === 'oven') {
       const at = f.marinateAt;
       inputs += `<div class="lbl" style="margin:14px 2px 6px">Thời gian ướp từng món</div><div class="sum">` + bd.groups.filter(g => g.recipe).map(g => { const ready = at ? Data.addMinutes(at, g.marinateMin || 0) : null; const left = at ? (g.marinateMin || 0) - Data.minutesSince(at) : null; return `<div><span>${esc(g.label)} <span class="small muted">(${esc(g.recipe.marinate || Data.fmtMin(g.marinateMin))})</span></span><span class="bold">${at ? (left > 0 ? 'nướng được lúc ' + ready.slice(11) + ' · còn ' + Data.fmtMin(left) : '<span style="color:var(--ok)">đủ giờ ướp ✓</span>') : 'tối thiểu ' + Data.fmtMin(g.marinateMin || 0)}</span></div>`; }).join('') + `</div>${at ? `<div class="hint" style="margin-top:6px">Bắt đầu ướp lúc ${esc(when(at))}</div>` : ''}`;
     }
     const done = isDone ? n : key === 'check' ? st.checks.filter((_, i) => ch[i]).length + Data.batchRoster(b).filter(r => ch['r:' + r.key]).length : Object.keys(ch).filter(i => ch[i] && Number(i) < n).length;
     const canUndo = isDone && idx === cur - 1;
-    const foot = isCur ? `<div class="stepfoot"><div class="grow"><div class="bold" data-fcount>${done}/${n} mục đã đánh dấu</div><div class="small muted" data-fwhy>${done < n ? 'Đánh dấu đủ các mục để mở nút xác nhận.' : 'Kiểm tra lại rồi bấm xác nhận.'}</div></div><button class="btn ${idx === FL.length - 1 ? 'ok' : 'pri'} lg" data-act="fConfirm" data-k="${key}" ${done < n ? 'disabled' : ''}>${icon('check')}${idx === FL.length - 1 ? 'Xong đóng gói — hoàn thành mẻ' : key === 'check' ? 'Xác nhận đủ mẻ' : 'Xác nhận xong bước ' + (idx + 1)}</button></div>`
-      : isDone ? `<div class="stepfoot"><div class="grow" style="color:var(--ok)"><b>✓ Đã xong lúc ${esc(when(f.done[key]))}</b></div>${canUndo && b.status !== 'cancelled' ? `<button class="btn" data-act="fUndo">${icon('undo')}Mở lại bước này</button>` : ''}</div>` : `<div class="stepfoot"><span class="muted">${icon('clock', 'i')} Bước này mở sau khi xong bước ${idx}.</span></div>`;
+    const whoLabel = key === 'pack' ? 'Tên QC (người duyệt độc lập)' : 'Người thực hiện';
+    const whoVal = key === 'pack' ? '' : (App.who() || '');
+    const byInfo = isDone && f.by && f.by[key] ? ' · ' + esc(f.by[key].name) : '';
+    const foot = isCur ? `<div class="field" style="margin-top:14px"><label for="fBy">${whoLabel} *</label><input id="fBy" class="input" value="${esc(whoVal)}" autocomplete="name" placeholder="${key === 'pack' ? 'Khác người đo chín và làm nguội' : 'Tên người làm bước này'}"></div><div class="stepfoot"><div class="grow"><div class="bold" data-fcount>${done}/${n} mục đã đánh dấu</div><div class="small muted" data-fwhy>${done < n ? 'Đánh dấu đủ các mục để mở nút xác nhận.' : 'Kiểm tra lại rồi bấm xác nhận.'}</div></div><button class="btn ${idx === FL.length - 1 ? 'ok' : 'pri'} lg" data-act="fConfirm" data-k="${key}" ${done < n ? 'disabled' : ''}>${icon('check')}${idx === FL.length - 1 ? 'Xong đóng gói — hoàn thành mẻ' : key === 'check' ? 'Xác nhận đủ mẻ' : 'Xác nhận xong bước ' + (idx + 1)}</button></div>`
+      : isDone ? `<div class="stepfoot"><div class="grow" style="color:var(--ok)"><b>✓ Đã xong lúc ${esc(when(f.done[key]))}${byInfo}</b></div>${canUndo && b.status !== 'cancelled' ? `<button class="btn" data-act="fUndo">${icon('undo')}Mở lại bước này</button>` : ''}</div>` : `<div class="stepfoot"><span class="muted">${icon('clock', 'i')} Bước này mở sau khi xong bước ${idx}.</span></div>`;
     return `<div class="card stepcard ${isCur ? 'cur' : ''}" id="stepcard" data-n="${n}"><div class="eyebrow">Bước ${idx + 1}/${FL.length}${isCur ? ' · đang làm' : isDone ? ' · đã xong' : ''}</div><h2 style="font-size:24px;margin:2px 0 6px">${esc(st.title)}</h2><p class="muted" style="margin:0 0 12px">${esc(st.why)}</p>
       ${st.notes.length ? `<div class="notes">${st.notes.map(x => `<div>${icon('info', 'i')}<span>${esc(x)}</span></div>`).join('')}</div>` : ''}
       <div class="stack" style="gap:8px;margin-top:12px">${items}</div>${inputs}${foot}</div>`;
@@ -156,7 +183,7 @@
     const groups = bd.groups;
     const totalSpice = bd.ingredients.reduce((a, i) => a + i.need, 0);
     const stepList = FL.map((s, i) => { const d = b.flow.done[s.key]; const isC = i === cur && b.status !== 'cancelled'; const open = d || isC; return `<button class="sli ${d ? 'done' : isC ? 'cur' : 'lock'} ${s.key === viewKey ? 'sel' : ''}" ${open ? `data-act="fView" data-k="${s.key}"` : 'aria-disabled="true"'}><span class="c">${d ? icon('check') : isC ? i + 1 : icon('lock')}</span><span class="grow"><b>${i + 1}. ${esc(s.title)}</b><span class="small muted">${d ? 'Xong ' + esc(when(d)) : isC ? 'Đang làm' : 'Chưa mở'}</span></span></button>`; }).join('');
-    return App.top(b.name, `${bpill(b)} <span class="muted">· bắt đầu ${esc(App.hmDay(b.startAt))} · xong ~${esc(App.hmDay(Data.batchReady(b)))}${b.note ? ' · ' + esc(b.note) : ''}</span>`, '#/batches', '', esc(Data.slotDef(b.slot) ? Data.slotDef(b.slot).name + ' · ' + Data.slotDef(b.slot).time : 'Mẻ') + ' · <span class="nowrap">' + esc(b.code) + '</span>') +
+    return App.top(b.name, `${bpill(b)} <span class="muted">· bắt đầu ${esc(App.hmDay(b.startAt))} · ${Data.batchReady(b) ? 'xong ~' + esc(App.hmDay(Data.batchReady(b))) : 'giờ xong chờ xác lập'}${b.note ? ' · ' + esc(b.note) : ''}</span>`, '#/batches', '', esc(Data.slotDef(b.slot) ? Data.slotDef(b.slot).name + ' · ' + Data.slotDef(b.slot).time : 'Mẻ') + ' · <span class="nowrap">' + esc(b.code) + '</span>') +
       `<div class="acts" style="margin-bottom:16px">${acts.join('')}</div>
       <div class="card" style="margin-bottom:16px;padding:14px 18px"><div class="row between wrap"><b>${b.status === 'done' ? '✓ Mẻ đã hoàn thành' : b.status === 'cancelled' ? 'Mẻ đã huỷ' : `Bước ${cur + 1}/${FL.length}: ${esc(FL[cur].title)}`}</b><span class="small muted">${Object.keys(b.flow.done).length}/${FL.length} bước</span></div><div class="prog big" style="margin-top:10px">${FL.map(s => `<i class="${b.flow.done[s.key] ? 'on' : ''}"></i>`).join('')}</div></div>
       ${bd.missing.length ? `<div class="alert bad" style="margin-bottom:14px">${icon('alert')}<div class="grow"><b>Chưa có công thức — chưa rã được nguyên liệu cho:</b>${bd.missing.map(p => `<div class="row wrap" style="margin-top:8px"><span>${esc(p.name)}</span><button class="btn sm" data-act="recipeFor" data-id="${p.id}">${icon('plus')}Tạo công thức</button></div>`).join('')}</div></div>` : ''}
@@ -195,6 +222,10 @@
     const r = Data.parseNum(el.value); const okv = !el.value || (r.ok && r.value > 0); el.classList.toggle('err', !okv);
     if (!okv) return;
     try { Actions.setStepValue(curB().id, el.dataset.f, el.dataset.p, el.value ? r.value : ''); } catch (e) { return err(e.message); }
+    if (el.dataset.f === 'probe') {
+      const min = Number(el.dataset.min); const t = el.value ? r.value : null; const good = t != null && t >= min; el.classList.toggle('err', t != null && !good);
+      const hint = el.closest('.fval').querySelector('[data-hint]'); if (hint) { hint.textContent = t == null ? 'Bắt buộc' : good ? 'Đạt' : 'Chưa đạt — nấu tiếp, đo lại'; hint.style.color = t != null && !good ? 'var(--bad)' : ''; }
+    }
     if (el.dataset.f === 'core') {
       const g = Data.breakdown(curB()).groups.find(x => x.key === el.dataset.p); const min = (g && g.coreTemp) || 63;
       const hint = el.closest('.fval').querySelector('.small'); const t = el.value ? r.value : null; const good = t != null && t >= min;
@@ -203,13 +234,18 @@
     }
   };
   CHG.fvalc = () => { };
+  CHG.fvalt = (el) => { try { Actions.setStepValue(curB().id, el.dataset.f, el.dataset.p, el.value); if (['level', 'cool'].includes(el.dataset.f)) App.refresh(); } catch (e) { err(e.message); } };
+  ACT.qcReject = async () => { const by = (document.getElementById('fBy') || {}).value || ''; if (!by.trim()) return err('Nhập tên QC trước.'); if (!(await confirm({ title: 'QC không duyệt xuất mẻ này?', message: 'Mẻ bị huỷ, các món quay về "Chờ xếp mẻ" để làm lại.', ok: 'Không xuất', danger: true }))) return; run(null, () => { Actions.qcReject(curB().id, by, curB().hold && curB().hold.reason); App.refresh(); }, 'QC đã không duyệt — mẻ bị huỷ'); };
   ACT.fConfirm = async (btn) => {
     const b = curB(); const key = btn.dataset.k; const idx = FL.findIndex(s => s.key === key);
-    const doIt = (force) => { Actions.confirmStep(b.id, key, { force }); bv.view = null; App.refresh(); const next = FL[idx + 1]; toast(next ? `Xong bước ${idx + 1}. Tiếp: ${next.title}` : 'Mẻ đã hoàn thành — các đơn chờ giao'); const c = document.getElementById('stepcard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const byEl = document.getElementById('fBy'); const by = byEl ? byEl.value.trim() : '';
+    if (!by) { if (byEl) UI.fieldErr(byEl, 'Nhập tên người thực hiện.'); return err(key === 'pack' ? 'Nhập tên QC.' : 'Nhập tên người thực hiện bước này.'); }
+    if (key !== 'pack') App.who(by);
+    const doIt = (force) => { Actions.confirmStep(b.id, key, { force, by }); bv.view = null; App.refresh(); const next = FL[idx + 1]; toast(next ? `Xong bước ${idx + 1}. Tiếp: ${next.title}` : 'Mẻ đã hoàn thành — các đơn chờ giao'); const c = document.getElementById('stepcard'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     try { doIt(false); }
     catch (e) {
       if (/^EARLY:/.test(e.message)) { if (await confirm({ title: 'Chưa đủ giờ ướp', message: e.message.slice(6) + '. Vẫn chuyển sang chuẩn bị lò?', ok: 'Vẫn tiếp tục', cancel: 'Chờ thêm' })) { try { doIt(true); } catch (e2) { err(e2.message); } } }
-      else err(e.message);
+      else { err(e.message); if (/^GIỮ MẺ/.test(e.message)) App.refresh(); }
     }
   };
   ACT.fUndo = async () => { if (!(await confirm({ title: 'Mở lại bước này?', message: 'Bước này và các bước sau sẽ phải xác nhận lại.', ok: 'Mở lại' }))) return; run(null, () => { Actions.undoStep(curB().id); bv.view = null; App.refresh(); }, 'Đã mở lại bước'); };
@@ -272,12 +308,142 @@
   const ks = App.st.kitchen = { tab: 'recipes', q: '' };
   const cc = App.st.calc = { recipeId: 'r_sm01', kgText: '1', basis: 'prepped', level: 100 };
   screens.kitchen = function () {
-    const T = [['recipes', 'Menu 6 vị'], ['calc', 'Tính gia vị'], ['flow', 'Quy trình'], ['ingredients', 'Gia vị'], ['products', 'Nguyên liệu chính'], ['customers', 'Khách hàng'], ['data', 'Dữ liệu']];
-    const body = { calc: calcTab, flow: flowTab, recipes: recipesTab, ingredients: ingTab, products: prodTab, customers: custTab, data: dataTab }[ks.tab]();
+    const T = [['recipes', 'Menu 6 vị'], ['calc', 'Tính gia vị'], ['guide', 'Ướp nguyên phần'], ['cuts', 'Hồ sơ phần cắt'], ['price', 'Bảng giá'], ['flow', 'Quy trình'], ['ingredients', 'Gia vị'], ['products', 'Nguyên liệu chính'], ['customers', 'Khách hàng'], ['data', 'Dữ liệu']];
+    const body = { price: priceTab, guide: guideTab, cuts: cutsTab, calc: calcTab, flow: flowTab, recipes: recipesTab, ingredients: ingTab, products: prodTab, customers: custTab, data: dataTab }[ks.tab]();
     return App.top('Menu & công thức', 'Sáu vị xông khói hương rừng. Chọn vị theo mã, app tự rã gia vị.', '', '', 'HƯƠNG RỪNG · KHÓI SỒI') +
       `<div class="seg" style="margin-bottom:16px" role="tablist">${T.map(([k, n]) => `<button role="tab" aria-selected="${ks.tab === k}" class="${ks.tab === k ? 'on' : ''}" data-act="kTab" data-k="${k}">${n}</button>`).join('')}</div>${body}`;
   };
   ACT.kTab = (el) => { ks.tab = el.dataset.k; App.refresh(); };
+  /* ---------- Bảng giá & gia công (nghìn đồng) ---------- */
+  const pc = App.st.price = { pid: 'm_bachi', Q: '35', loss: '', T: '', P: '', G: '', sell: '', fee: '', f: '', d: '', m: '', A: '', adv: false };
+  const k1 = (x, d = 1) => num(Math.round(x * Math.pow(10, d)) / Math.pow(10, d), d);
+  function priceTab() {
+    const rows = Data.PRICE_ROWS; const fill = (r) => { const Y = 1 - r.loss / 100; const T = (r.T[0] + r.T[1]) / 2; return Data.costCalc({ Q: 35, Y, T, P: r.P, G: r.G, sell: r.sell, fee: r.fee }); };
+    const hr = (a) => a[0] === a[1] ? num(a[0], 1) : num(a[0], 1) + '–' + num(a[1], 1);
+    const cards = rows.map(r => { const c = fill(r); const p = Data.product(r.pid); const cur = p && (p.price !== r.sell * 1000 || p.fee !== r.fee * 1000);
+      return `<div class="card cutcard"><div class="row between wrap" style="gap:8px"><div><b>${esc(r.name)}</b><div class="xs muted">Mua ${r.P}/kg NL · hao ${r.loss}% · ướp ${hr(r.mar)} giờ · máy ${hr(r.T)} giờ/mẻ · gia vị ${r.G}/kg NL</div></div>${r.assumed ? '<span class="pill p-warn">Giá mua giả định</span>' : '<span class="pill p-muted">Giá mua chủ bếp</span>'}</div>
+        <div class="tri"><span><small>Vốn / kg TP</small>${k1(c.V)}</span><span><small>Sàn 20%</small>${c.floor20}</span><span class="safe"><small>Bán thử / kg TP</small>${r.sell} · lãi ${k1(c.profitPerKg)} (${k1(c.margin * 100)}%)</span><span><small>Gia công / kg NL</small>${r.fee} · lãi mẻ 35 kg ${num(Math.round(c.profitFee))}</span></div>
+        <div class="row wrap between" style="margin-top:8px;gap:8px"><span class="xs muted">Mẻ 30 / 35 / 40 kg → TP ${[30, 35, 40].map(q => num(q * (1 - r.loss / 100), 2)).join(' / ')} kg</span><span class="row" style="gap:6px">${cur ? `<span class="xs" style="color:var(--warn)">Món đang để ${num((p.price || 0) / 1000)} / ${num((p.fee || 0) / 1000)}</span>` : ''}<button class="btn sm" data-act="pcPick" data-id="${r.pid}">Tính lại</button></span></div></div>`; }).join('');
+    const r = Data.priceRow(pc.pid) || rows[0];
+    const v = (k, def) => pc[k] !== '' ? pc[k] : String(def).replace('.', ',');
+    const fld = (k, lbl, def, unit, hint) => `<div class="field"><label for="pc_${k}">${lbl}</label><div class="unit-wrap"><input id="pc_${k}" class="input num" inputmode="decimal" value="${esc(v(k, def))}" data-in="pcIn" data-k="${k}"><span class="u">${unit}</span></div>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+    return `<div class="stack"><div class="card"><h3>Giá bán và phí gia công · mẻ 30–40 kg</h3><p class="small muted" style="margin:0">Dự toán 14/12/2026, đơn vị <b>nghìn đồng</b>. Bếp mua nguyên liệu → bán theo <b>kg thành phẩm</b> thực cân sau nguội, trừ bì. Khách mang nguyên liệu → thu theo <b>kg sống sạch trước ướp</b>, gồm gia vị, công, xông, đóng gói tiêu chuẩn. Lãi là sau chi phí sản xuất, giả sử bán hết — chưa trừ mặt bằng, kênh bán, giao hàng, thuế, hàng hỏng. Hao, giờ máy và giá thử là giả định, chưa đo trên tủ của bếp.</p></div>
+      <div class="card"><h3>Tính giá theo mẻ thật</h3>
+        <div class="field"><label for="pcRow">Món</label><select id="pcRow" class="input" data-ch="pcRow">${rows.map(x => `<option value="${x.pid}" ${x.pid === r.pid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+        <div class="chips" style="margin-top:10px">${['30', '35', '40', '5'].map(q => `<button class="chip plain ${pc.Q === q ? 'on' : ''}" data-act="pcQ" data-v="${q}">${q} kg NL</button>`).join('')}</div>
+        <div class="fgrid" style="margin-top:12px">${fld('Q', 'Kg sạch trước ướp (Q)', 35, 'kg')}${fld('loss', 'Hao hụt', r.loss, '%', 'Y = 1 − hao. Sau 3 mẻ tương đồng thay bằng tổng TP ÷ tổng NL.')}${fld('T', 'Giờ máy thực', (r.T[0] + r.T[1]) / 2, 'giờ', 'Khung ' + hr(r.T) + ' giờ')}${fld('P', 'Giá mua phần sạch', r.P, '/kg')}${fld('G', 'Gia vị', r.G, '/kg NL')}${fld('sell', 'Giá bán thử', r.sell, '/kg TP')}${fld('fee', 'Phí gia công', r.fee, '/kg NL')}</div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" data-ch="pcAdv" ${pc.adv ? 'checked' : ''}><span class="grow">Tính giá cần bán theo phí kênh, tỷ lệ bán được và lãi mục tiêu</span></label>
+        ${pc.adv ? `<div class="fgrid" style="margin-top:10px">${fld('f', 'Phí kênh f', 0, '%')}${fld('d', 'Tỷ lệ bán được d', 100, '%')}${fld('m', 'Lãi mục tiêu m', 20, '%')}${fld('A', 'Chi phí khác / mẻ', 0, 'nghìn')}</div>` : ''}
+        <div data-pcout style="margin-top:14px"></div></div>
+      <div class="lbl" style="margin:6px 2px 0">Bảng giá ở tải 35 kg (giờ máy lấy giữa khoảng)</div>${cards}
+      <div class="card"><h3>Giới hạn tải và kiểm tra chín</h3><p class="small" style="margin:0">Tủ 30–40 kg là sức chứa để sấy; tải xông chín của tủ 2 kW còn phải thử: bắt đầu tải thấp, đo nhiệt các tầng và tâm miếng dày nhất, ghi thời gian hồi nhiệt, chỉ tăng tải khi nhiệt và độ chín đồng đều. Gà, vịt, đùi lớn có thể hết chỗ trước 30 kg. Giờ trong bảng chỉ để xếp lịch — chín hay chưa do nhiệt tâm ở phiếu mẻ quyết định, không dùng để tự xác định hạn dùng hàng hút chân không.</p></div></div>`;
+  }
+  function pcRender() {
+    const out = document.querySelector('[data-pcout]'); if (!out) return;
+    const r = Data.priceRow(pc.pid); const g = (k, def) => { if (pc[k] === '') return def; const x = Data.parseNum(pc[k]); return x.ok ? x.value : NaN; };
+    const loss = g('loss', r.loss); const c = Data.costCalc({ Q: g('Q', 35), Y: 1 - loss / 100, T: g('T', (r.T[0] + r.T[1]) / 2), P: g('P', r.P), G: g('G', r.G), sell: g('sell', r.sell), fee: g('fee', r.fee), f: pc.adv ? g('f', 0) / 100 : 0, d: pc.adv ? g('d', 100) / 100 : 1, m: pc.adv ? g('m', 20) / 100 : 0, A: pc.adv ? g('A', 0) : 0 });
+    if ([loss].some(isNaN) || !c.ok) { out.innerHTML = `<div class="alert bad">${icon('alert')}<div class="grow">${esc(c.ok ? 'Số nhập chưa đúng.' : c.error)}</div></div>`; return; }
+    const sell = g('sell', r.sell), fee = g('fee', r.fee); const cost = c.cost; const tot = cost.meat + cost.spice + cost.labor + cost.power + cost.chips + cost.water + cost.depr + cost.pack;
+    const solo = c.Q < 30;
+    out.innerHTML = `<div class="tri"><span><small>Thành phẩm</small>${num(c.out, 2)} kg</span><span><small>Chi phí chế biến C</small>${k1(c.C)} /kg NL</span><span><small>Giá vốn V</small>${k1(c.V)} /kg TP</span><span><small>Giá sàn 20%</small>${c.floor20} /kg TP</span></div>
+      <div class="sum" style="margin-top:12px"><div><span>Tiền thịt</span><b class="num">${num(Math.round(cost.meat))}</b></div><div><span>Gia vị</span><b class="num">${num(Math.round(cost.spice))}</b></div><div><span>Công 40 × (4 + 0,25 × giờ)</span><b class="num">${k1(cost.labor)}</b></div><div><span>Điện 2 kW × giờ × 3,5</span><b class="num">${k1(cost.power)}</b></div><div><span>Dăm sồi · nước, vệ sinh · khấu hao</span><b class="num">${cost.chips} · ${cost.water} · ${cost.depr}</b></div><div><span>Túi 8 /kg TP</span><b class="num">${k1(cost.pack)}</b></div><div class="tot"><span>Tổng chi phí mẻ (bếp tự bán)</span><b class="num">${num(Math.round(tot * 10) / 10, 1)}</b></div></div>
+      <div class="tri" style="margin-top:12px"><span class="${c.profitSell >= 0 ? 'safe' : 'warnbox'}"><small>Bếp tự bán ở ${num(sell)}/kg TP</small>Doanh thu ${num(Math.round(sell * c.out))} · lãi ${num(Math.round(c.profitSell * 10) / 10, 1)} (${k1(c.margin * 100)}%)</span><span class="${c.profitFee >= 0 ? 'safe' : 'warnbox'}"><small>Gia công ở ${num(fee)}/kg NL</small>Thu ${num(Math.round(fee * c.Q))} · lãi ${num(Math.round(c.profitFee * 10) / 10, 1)}</span><span class="${solo ? 'warnbox' : ''}"><small>Phí chạy riêng (đủ 25% biên)</small>${c.feeSolo} /kg NL${solo ? ' — mẻ nhỏ, nên thu mức này' : ''}</span>${pc.adv ? `<span><small>Giá cần bán theo kênh</small>${k1(c.target)} /kg TP</span>` : ''}</div>
+      ${Data.role !== 'staff' ? `<div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn" data-act="pcApply">Áp ${num(sell)} /kg TP và ${num(fee)} /kg NL cho món</button><span class="xs muted">Đổi giá món dùng khi lên đơn mới; đơn cũ giữ giá đã chốt.</span></div>` : ''}`;
+  }
+  ACT.pcPick = (el) => { Object.assign(pc, { pid: el.dataset.id, loss: '', T: '', P: '', G: '', sell: '', fee: '' }); App.refresh(); setTimeout(() => { const x = document.getElementById('pcRow'); if (x) x.scrollIntoView({ block: 'center' }); }, 30); };
+  CHG.pcRow = (el) => { Object.assign(pc, { pid: el.value, loss: '', T: '', P: '', G: '', sell: '', fee: '' }); App.refresh(); };
+  ACT.pcQ = (el) => { pc.Q = el.dataset.v; App.refresh(); };
+  CHG.pcAdv = (el) => { pc.adv = el.checked; App.refresh(); };
+  INP.pcIn = (el) => { pc[el.dataset.k] = el.value; const x = Data.parseNum(el.value); el.classList.toggle('err', !!el.value && !x.ok); pcRender(); };
+  ACT.pcApply = () => {
+    const r = Data.priceRow(pc.pid); const n = (k, d) => { if (pc[k] === '') return d; const x = Data.parseNum(pc[k]); return x.ok ? x.value : NaN; };
+    const sell = n('sell', r.sell), fee = n('fee', r.fee); if (!(sell > 0) || isNaN(fee)) return err('Giá bán / phí gia công chưa đúng.');
+    run(null, () => { Actions.setPrice(pc.pid, sell * 1000, fee * 1000); App.refresh(); }, 'Đã áp giá cho ' + r.name);
+  };
+
+  /* ---------- Hướng dẫn ướp nguyên phần (tập huấn) ---------- */
+  const GT = [['ga', 'Gà nguyên con', 'Trái'], ['be', 'Chân bê', 'Giữa'], ['de', 'Chân dê', 'Phải']];
+  const gd = App.st.guide = { tab: 'ga', skin: false, sm: {}, kgText: '', level: 100, t: {} };
+  const gCut = () => Data.cut(gd.tab === 'ga' ? 'ga_nguyen' : (gd.tab === 'be' ? (gd.skin ? 'be_dui_da' : 'be_chan_nguyen') : (gd.skin ? 'de_dui_da' : 'de_chan_nguyen')));
+  const gRec = (code) => D().recipes.find(r => !r.deleted && r.code === code);
+  const gT = () => { const c = gCut(); return gd.t[c.id] || (gd.t[c.id] = { bone: 'co', thick: '', arrange: '', marH: '', probe: {}, rest: '', texture: '', note: '' }); };
+  const gTrials = { get: () => { try { return JSON.parse(localStorage.getItem('khoibep-trials') || '[]'); } catch (e) { return []; } }, set: (l) => { try { localStorage.setItem('khoibep-trials', JSON.stringify(l.slice(0, 50))); } catch (e) { } } };
+  function guideTab() {
+    const c = gCut(); const t = gT(); const smCode = gd.sm[c.id] || c.sm[0];
+    const sec = (n, title, body) => `<div class="card gsec"><div class="gnum">${n}</div><div class="grow"><h3>${title}</h3>${body}</div></div>`;
+    const tabs = `<div class="seg" role="tablist" aria-label="Phần cắt">${GT.map(([k, n, pos]) => `<button role="tab" aria-selected="${gd.tab === k}" class="${gd.tab === k ? 'on' : ''}" data-act="gTab" data-k="${k}">${n}<small class="xs muted" style="margin-left:4px">· ${pos}</small></button>`).join('')}</div>`;
+    const skin = gd.tab === 'ga' ? '' : `<label class="check" style="margin-top:12px"><input type="checkbox" data-ch="gSkin" ${gd.skin ? 'checked' : ''}><span class="grow"><b>Nguyên da</b> <span class="small muted">— đùi ${gd.tab === 'be' ? 'bê' : 'dê'} nguyên da, nguyên xương (§6): xoa mặt cắt và thịt lộ, chỉ áo mỏng trên da</span></span></label>`;
+    const fig = `<figure class="gfig"><img src="img/uop-${gd.tab}.webp" width="560" height="864" alt="${esc(GT.find(x => x[0] === gd.tab)[1])}: mũi tên xanh chỉ vùng xoa gia vị" loading="lazy"><figcaption><b>${esc(GT.find(x => x[0] === gd.tab)[2])}</b> trong hình tổng · mũi tên chỉ <b>vùng xoa</b> (thao tác bề mặt), không phải điểm đo tâm.</figcaption></figure>
+      <details class="small" style="margin-top:8px"><summary>Xem hình tổng (trái → giữa → phải)</summary><img src="img/uop-nguyen-phan.webp" width="1200" height="614" alt="Từ trái sang phải: gà nguyên con, chân bê, chân dê; mũi tên chỉ vùng xoa" loading="lazy" style="width:100%;height:auto;border-radius:12px;margin-top:8px"><div class="xs muted" style="margin-top:4px">Trái: gà nguyên con · Giữa: chân bê · Phải: chân dê. Mũi tên là vùng xoa.</div></details>`;
+    const smChips = `<div class="chips">${c.sm.map(code => { const r = gRec(code); return r ? `<button class="chip pchip ${code === smCode ? 'on' : ''}" aria-pressed="${code === smCode}" data-act="gSm" data-v="${code}">${App.pic(r, null, 'chipimg')}<b class="code">${code}</b> ${esc(Data.rDisplay(r))}</button>` : ''; }).join('')}</div>`;
+    const inp = (k, ph, unit, mode) => `<div class="unit-wrap"><input class="input ${unit ? 'num' : ''}" ${mode ? `inputmode="${mode}"` : ''} value="${esc(t[k] || '')}" placeholder="${esc(ph)}" data-in="gT" data-k="${k}">${unit ? `<span class="u">${unit}</span>` : ''}</div>`;
+    const timeTxt = c.time ? Data.fmtMin(c.time[0]) + '–' + Data.fmtMin(c.time[1]) : 'Chờ xác lập bằng mẻ thử';
+    return `<div class="stack">
+      <div class="card"><div class="row between wrap" style="gap:10px"><div><div class="eyebrow">Tập huấn · ướp nguyên phần</div><h3 style="margin:2px 0 0">${esc(c.name)}</h3></div><span class="pill ${c.status === 'cho' ? 'p-warn' : 'p-ok'}">${c.status === 'cho' ? 'Giờ xông chờ xác lập' : 'Khung thử'}</span></div><div style="margin-top:12px">${tabs}</div>${skin}</div>
+      ${sec(1, 'Xem hình', fig)}
+      ${sec(2, 'Cân và xoa', `<div class="field"><span class="lbl">Mã vị</span>${smChips}</div>
+        <div class="fgrid" style="margin-top:12px"><div class="field"><label for="gKg">Kg thực sau sơ chế</label><div class="unit-wrap"><input id="gKg" class="input num big" inputmode="decimal" value="${esc(gd.kgText)}" data-in="gKg" placeholder="vd 1,5"><span class="u">kg</span></div></div>
+        <div class="field"><label for="gBone">Cơ sở cân</label><select id="gBone" class="input" data-ch="gTs" data-k="bone"><option value="co" ${t.bone === 'co' ? 'selected' : ''}>Còn xương${c.skin ? ', cả da' : ''}</option><option value="rut" ${t.bone === 'rut' ? 'selected' : ''}>Đã rút xương</option></select></div>
+        <div class="field"><label>Độ dày lớn nhất</label>${inp('thick', 'vd 8', 'cm', 'decimal')}</div></div>
+        <div class="field" style="margin-top:12px"><span class="lbl">Hệ số vị</span><div class="seg wrapseg">${[80, 90, 100, 110, 120].map(v => `<button class="${gd.level === v ? 'on' : ''}" data-act="gLevel" data-v="${v}">${v}%</button>`).join('')}</div></div>
+        <div data-gcalc style="margin-top:12px"></div>
+        <div class="alert" style="margin-top:12px">${icon('leaf', 'i')}<div class="grow"><b>Cách xoa</b><span class="small">${esc(c.rub)}</span></div></div>`)}
+      ${sec(3, 'Ướp mát', `<div class="tri"><span><small>Tủ mát</small>0–4°C</span><span><small>Khung thử</small>${Data.fmtMin(c.mar[0])}–${Data.fmtMin(c.mar[1])}</span></div><div class="field" style="margin-top:12px"><label>Giờ ướp thực tế</label>${inp('marH', 'vd 8', 'giờ', 'decimal')}</div>`)}
+      ${sec(4, 'Xếp lò', `<div class="tri"><span><small>Nhiệt khoang ngang vỉ</small>${c.cab[0]}–${c.cab[1]}°C</span><span class="${c.time ? '' : 'warnbox'}"><small>Giờ xông</small>${timeTxt}</span></div><div class="small" style="margin-top:8px">${esc(c.place || '')}</div><div class="field" style="margin-top:12px"><label>Cách xếp thực tế</label>${inp('arrange', 'vd da hướng lên, tầng giữa, 1 đùi/lượt')}</div>`)}
+      ${sec(5, 'Ghi nhiệt', `<div class="tri"><span class="safe"><small>Ngưỡng an toàn</small>≥ ${c.coreMin}°C tại mọi điểm${c.restMin ? ' + nghỉ ' + c.restMin + ' phút' : ''}</span><span><small>Mục tiêu kết cấu</small>${esc(c.texture)}</span></div>
+        ${c.probes.map((p, i) => { const v = t.probe[i]; const bad = v !== undefined && v !== '' && Number(v) < c.coreMin; return `<div class="row fval"><div class="grow"><span>${esc(p)}</span><div class="small" data-gph="${i}" style="${bad ? 'color:var(--bad)' : ''}">${v === undefined || v === '' ? 'Tránh chạm xương' : bad ? 'Chưa đạt — nấu tiếp, đo lại' : 'Đạt'}</div></div><div class="unit-wrap" style="width:7.5em"><input class="input num ${bad ? 'err' : ''}" style="text-align:right" inputmode="decimal" value="${esc(v || '')}" placeholder="°C" data-in="gProbe" data-i="${i}" aria-label="${esc(p)}"><span class="u">°C</span></div></div>`; }).join('')}
+        ${c.restMin ? `<div class="field" style="margin-top:10px"><label>Nghỉ sau khi đạt nhiệt</label>${inp('rest', c.restMin + '', 'phút', 'numeric')}</div>` : ''}
+        <div class="field" style="margin-top:10px"><label>Độ mềm${c.skin ? ' da và gân' : ''} sau nghỉ</label>${inp('texture', 'vd gân mềm, da còn dai')}</div>`)}
+      ${sec(6, 'QC', `<div class="stack" style="gap:6px">${['Mọi điểm đo đạt ngưỡng an toàn, ghi đủ thời gian nghỉ', 'Độ mềm, màu khói, độ đậm vị đã ghi', 'Làm nguội 57→21°C ≤ 2 giờ, ≤ 5°C trong 6 giờ', 'QC là người khác người đo chín'].map(x => `<div class="row small">${icon('check', 'i')}<span>${x}</span></div>`).join('')}</div>
+        <div class="field" style="margin-top:12px"><label>Ghi chú mẻ thử</label><input class="input" value="${esc(t.note || '')}" data-in="gT" data-k="note" placeholder="vd vị còn dịu, lần sau 110%"></div>
+        <div class="row wrap" style="margin-top:12px;gap:8px"><button class="btn pri" data-act="gSave">${icon('check')}Lưu mẻ thử trên máy này</button><a class="btn" href="#/batches">Mở phiếu mẻ thật</a></div>
+        <div class="hint" style="margin-top:8px">Dữ liệu mẻ thật (người làm, giờ, nhiệt từng điểm, QC) ghi trong phiếu mẻ theo SOP. Ghi chép ở đây dùng để tập huấn và lập hồ sơ thử.</div>${gTrialList()}`)}
+    </div>`;
+  }
+  function gTrialList() {
+    const l = gTrials.get(); if (!l.length) return '';
+    return `<div class="lbl" style="margin:16px 2px 6px">Mẻ thử đã ghi (${l.length})</div>` + l.map((x, i) => `<div class="cutbox"><div class="row between wrap"><b>${esc(x.cut)} · ${esc(x.sm)} · ${num(x.kg, 2)} kg · ${x.level}%</b><button class="btn sm ghost" data-act="gDel" data-i="${i}" aria-label="Xoá mẻ thử">${icon('trash', 'i')}</button></div><div class="xs muted">${esc(App.hmDay(x.at))} · ${x.bone === 'rut' ? 'rút xương' : 'còn xương'}${x.thick ? ' · dày ' + esc(x.thick) + ' cm' : ''}${x.marH ? ' · ướp ' + esc(x.marH) + ' giờ' : ''}${x.arrange ? ' · ' + esc(x.arrange) : ''}</div><div class="small">${x.probes.map(p => esc(p.name) + ': ' + (p.t === '' || p.t == null ? '—' : esc(p.t) + '°C')).join(' · ')}${x.rest ? ' · nghỉ ' + esc(x.rest) + ' ph' : ''}${x.texture ? ' · ' + esc(x.texture) : ''}${x.note ? ' · ' + esc(x.note) : ''}</div><span class="pill ${x.ok ? 'p-ok' : 'p-bad'}" style="margin-top:6px">${x.ok ? 'Đạt nhiệt tâm' : 'Chưa đạt / thiếu điểm'}</span></div>`).join('');
+  }
+  function gCalc() {
+    const box = document.querySelector('[data-gcalc]'); if (!box) return;
+    const c = gCut(); const rc = gRec(gd.sm[c.id] || c.sm[0]); const r = Data.parseNum(gd.kgText); const inp = document.getElementById('gKg');
+    if (!gd.kgText) { box.innerHTML = `<div class="hint">Nhập kg thực sau sơ chế để tính gia vị.</div>`; if (inp) inp.classList.remove('err'); return; }
+    if (!r.ok || !(r.value > 0)) { box.innerHTML = `<div class="err-msg">${esc(r.ok ? 'Nhập số kg lớn hơn 0' : r.error)}</div>`; if (inp) inp.classList.add('err'); return; }
+    if (inp) inp.classList.remove('err');
+    if (!rc) { box.innerHTML = `<div class="alert bad">${icon('alert')}<div class="grow">Chưa có công thức ${esc(gd.sm[c.id] || c.sm[0])}.</div></div>`; return; }
+    const k = Data.calcLevel(rc.id, r.value, 'prepped', gd.level / 100);
+    box.innerHTML = `<div class="sum">${(k.spices || []).map(s => `<div><span>${esc(s.name)}</span><b class="num">${num(s.need, s.need < 10 ? 2 : 1)} ${esc(s.unit || 'g')}</b></div>`).join('')}<div class="tot"><span>Tổng gia vị · ${esc(rc.code)} · ${gd.level}%</span><b class="num">${num(k.total, 1)} g</b></div></div>`;
+  }
+  ACT.gTab = (el) => { gd.tab = el.dataset.k; App.refresh(); };
+  CHG.gSkin = (el) => { gd.skin = el.checked; App.refresh(); };
+  ACT.gSm = (el) => { gd.sm[gCut().id] = el.dataset.v; App.refresh(); };
+  ACT.gLevel = (el) => { gd.level = Number(el.dataset.v); App.refresh(); };
+  INP.gKg = (el) => { gd.kgText = el.value; gCalc(); };
+  INP.gT = (el) => { gT()[el.dataset.k] = el.value; };
+  CHG.gTs = (el) => { gT()[el.dataset.k] = el.value; };
+  INP.gProbe = (el) => {
+    const c = gCut(); const i = Number(el.dataset.i); gT().probe[i] = el.value; const r = Data.parseNum(el.value);
+    const bad = !!el.value && (!r.ok || r.value < c.coreMin); el.classList.toggle('err', bad);
+    const h = document.querySelector(`[data-gph="${i}"]`); if (h) { h.textContent = !el.value ? 'Tránh chạm xương' : !r.ok ? r.error : bad ? 'Chưa đạt — nấu tiếp, đo lại' : 'Đạt'; h.style.color = bad ? 'var(--bad)' : ''; }
+  };
+  ACT.gSave = () => {
+    const c = gCut(); const t = gT(); const r = Data.parseNum(gd.kgText);
+    if (!r.ok || !(r.value > 0)) { const i = document.getElementById('gKg'); if (i) { i.classList.add('err'); i.focus(); } return err('Nhập kg thực sau sơ chế trước khi lưu mẻ thử.'); }
+    const probes = c.probes.map((p, i) => ({ name: p, t: t.probe[i] || '' }));
+    const ok = probes.every(p => p.t !== '' && Number(String(p.t).replace(',', '.')) >= c.coreMin) && (!c.restMin || Number(t.rest) >= c.restMin);
+    const l = gTrials.get(); l.unshift({ at: Data.nowLocal(), cut: c.name, cutId: c.id, sm: gd.sm[c.id] || c.sm[0], kg: r.value, level: gd.level, bone: t.bone, thick: t.thick, marH: t.marH, arrange: t.arrange, probes, rest: t.rest, texture: t.texture, note: t.note, ok });
+    gTrials.set(l); toast(ok ? 'Đã lưu mẻ thử — đạt nhiệt tâm' : 'Đã lưu mẻ thử — chưa đạt hoặc thiếu điểm đo'); App.refresh();
+  };
+  ACT.gDel = async (el) => { if (!(await confirm({ title: 'Xoá ghi chép mẻ thử này?', message: 'Chỉ xoá trên máy này, không ảnh hưởng mẻ thật.', ok: 'Xoá', danger: true }))) return; const l = gTrials.get(); l.splice(Number(el.dataset.i), 1); gTrials.set(l); App.refresh(); };
+
+  /* ---------- Hồ sơ phần cắt ---------- */
+  function cutsTab() {
+    return `<div class="stack"><div class="card"><h3>Hồ sơ loài và phần cắt</h3><p class="small muted" style="margin:0">Tách riêng: <b>nhiệt khoang</b> (vận hành tủ), <b>ngưỡng an toàn</b> (nhiệt tâm tối thiểu, bắt buộc) và <b>mục tiêu kết cấu</b> (mềm, ráo). Giờ xông chỉ là khung thử để nhắc đo — chín hay chưa do nhiệt tâm quyết định. Heo rừng hoặc heo đen lai chưa phân loại dùng ngưỡng 74°C cho đến khi có hồ sơ xác nhận riêng.</p></div>
+      ${Object.entries(Data.CUT_GROUPS).map(([g, gn]) => `<div class="lbl" style="margin:6px 2px 0">${esc(gn)}</div>` + Data.CUTS.filter(c => c.group === g).map(c => `<div class="card cutcard"><div class="row between wrap" style="gap:8px"><div><b>${esc(c.name)}</b><div class="xs muted">${esc(c.species)} · ${c.bone ? 'có xương' : 'không xương'}${c.skin ? ' · nguyên da' : ''} · vị gợi ý ${c.sm.join(', ')}</div></div><span class="pill ${c.status === 'cho' ? 'p-warn' : 'p-muted'}">${c.status === 'cho' ? 'Chờ xác lập' : 'Khung thử'}</span></div>
+        <div class="tri"><span><small>Nhiệt khoang</small>${c.cab[0]}–${c.cab[1]}°C</span><span><small>Giờ xông thử</small>${c.time ? Data.fmtMin(c.time[0]) + '–' + Data.fmtMin(c.time[1]) : 'Chờ xác lập bằng mẻ thử'}</span><span class="safe"><small>Ngưỡng an toàn</small>≥ ${c.coreMin}°C${c.restMin ? ' + nghỉ ' + c.restMin + ' ph' : ''}</span><span><small>Ướp mát 0–4°C</small>${Data.fmtMin(c.mar[0])}–${Data.fmtMin(c.mar[1])}</span></div>
+        <div class="small" style="margin-top:8px"><b>Điểm đo:</b> ${c.probes.map(esc).join(' · ')}</div><div class="small muted" style="margin-top:4px"><b>Kết cấu:</b> ${esc(c.texture)}</div></div>`).join('')).join('')}</div>`;
+  }
+
 
   /* Tính nhanh nguyên liệu */
   const recipeChips = (sel, act) => { const rs = D().recipes.filter(r => !r.deleted); return `<div class="chips">${rs.map(r => `<button class="chip pchip ${r.id === sel ? 'on' : ''}" data-act="${act}" data-id="${r.id}" aria-pressed="${r.id === sel}">${App.pic(r, null, 'chipimg')}<b class="code">${esc(r.code)}</b> ${esc(Data.rDisplay(r))}</button>`).join('')}</div>`; };
@@ -311,14 +477,14 @@
       <div class="acts"><a class="btn" href="#/recipe/${rc.id}">${icon('book')}Xem / sửa công thức</a><button class="btn pri" data-act="ccOrder">${icon('doc')}Lên đơn theo mã này</button></div>`;
   }
   function layersCard(rc) { const L = rc.layers || {}; if (!(L.dau || L.giua || L.nen || L.hau)) return ''; return `<div class="card"><h3>Bốn tầng vị</h3><div class="sum">${[['dau', 'Hương đầu'], ['giua', 'Hương giữa'], ['nen', 'Hương nền'], ['hau', 'Hậu vị']].filter(([k]) => L[k]).map(([k, n]) => `<div style="display:grid;gap:2px;justify-content:stretch"><b>${n}</b><span class="muted small">${esc(L[k])}</span></div>`).join('')}</div></div>`; }
-  App.after.kitchen = () => { if (ks.tab === 'calc') ccRender(); };
+  App.after.kitchen = () => { if (ks.tab === 'calc') ccRender(); if (ks.tab === 'guide') gCalc(); if (ks.tab === 'price') pcRender(); };
   ACT.ccRec = (el) => { cc.recipeId = el.dataset.id; document.querySelectorAll('[data-act="ccRec"]').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); ccRender(); };
   ACT.ccBasis = (el) => { cc.basis = el.dataset.v; el.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el)); ccRender(); };
   INP.ccKg = (el) => { cc.kgText = el.value; ccRender(); };
   ACT.ccLevel = (el) => { cc.level = Number(el.dataset.v); el.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el)); ccRender(); };
   ACT.ccQuick = (el) => { cc.kgText = el.dataset.v; document.getElementById('ccKg').value = cc.kgText; ccRender(); };
   function productForRecipe(rc) { return D().products.find(p => !p.archived && p.recipeId === rc.id) || D().products.find(p => !p.archived && p.kind === rc.kind); }
-  App.orderWithRecipe = (rid, kgFinished) => { const rc = Data.recipe(rid); const p = productForRecipe(rc); if (!p) return err('Chưa có món ' + (rc.kind === 'ca' ? 'cá' : 'thịt') + ' nào để lên đơn.'); App.st.prefill = { lines: [{ productId: p.id, name: p.name, unit: 'kg', owner: 'MINE', kgText: kgFinished ? num(kgFinished, 3) : '', qty: 1, priceText: String(p.price || 0), note: '', batchId: '', recipeId: rc.id }] }; App.go('#/order-new'); };
+  App.orderWithRecipe = (rid, kgFinished) => { const rc = Data.recipe(rid); const p = productForRecipe(rc); if (!p) return err('Chưa có món ' + (rc.kind === 'ca' ? 'cá' : rc.kind === 'chung' ? 'thịt/cá' : 'thịt') + ' nào để lên đơn.'); App.st.prefill = { lines: [{ productId: p.id, name: p.name, unit: 'kg', owner: 'MINE', kgText: kgFinished ? num(kgFinished, 3) : '', qty: 1, priceText: String(p.price || 0), note: '', batchId: '', recipeId: rc.id }] }; App.go('#/order-new'); };
   ACT.ccOrder = () => { const r = Data.parseNum(cc.kgText); const c = Data.calcRecipe(cc.recipeId, r.value, cc.basis); App.orderWithRecipe(cc.recipeId, c.finished); };
   ACT.menuOrder = (el) => App.orderWithRecipe(el.dataset.id);
   ACT.menuCalc = (el) => { cc.recipeId = el.dataset.id; ks.tab = 'calc'; App.refresh(); };
@@ -365,7 +531,7 @@
     return (live ? '' : App.top('Vị mới', 'Định lượng gram theo 1 kg thịt/cá đã sơ chế, để ráo. Mọi gia vị cân bằng gram.', '#/kitchen')) + view + (live ? `<details class="editbox" ${App.st.recipeOpen ? 'open' : ''}><summary>${icon('edit', 'i')} Chỉnh công thức, định lượng và thông tin</summary><div class="acts" style="margin:12px 0"><button class="btn" data-act="rDup">${icon('copy')}Nhân bản</button><button class="btn danger" data-act="rDel">${icon('trash')}Xoá vị</button></div>` : '') +
       `<div class="split" data-dirty><div class="stack">
         <div class="card"><div class="fgrid"><div class="field"><label for="rCode">Mã *</label><input id="rCode" class="input" style="text-transform:uppercase" value="${esc(RF.code || '')}" data-in="rText" data-k="code" placeholder="Ví dụ: SM07"></div>
-          <div class="field"><span class="lbl">Dùng cho</span><div class="seg"><button class="${RF.kind !== 'ca' ? 'on' : ''}" data-act="rKind" data-v="thit">Thịt</button><button class="${RF.kind === 'ca' ? 'on' : ''}" data-act="rKind" data-v="ca">Cá</button></div></div>
+          <div class="field"><span class="lbl">Dùng cho</span><div class="seg"><button class="${RF.kind === 'thit' || !RF.kind ? 'on' : ''}" data-act="rKind" data-v="thit">Thịt</button><button class="${RF.kind === 'ca' ? 'on' : ''}" data-act="rKind" data-v="ca">Cá</button><button class="${RF.kind === 'chung' ? 'on' : ''}" data-act="rKind" data-v="chung">Thịt & cá</button></div></div>
           <div class="field full"><label for="rName">Tên trên menu *</label><input id="rName" class="input" value="${esc(RF.name)}" data-in="rText" data-k="name" placeholder="Ví dụ: Gà xông lá chanh"></div>
           <div class="field"><label for="rAlt">Tên thay thế khi chưa xác minh nguồn</label><input id="rAlt" class="input" value="${esc(RF.altName || '')}" data-in="rText" data-k="altName" placeholder="Không bắt buộc"></div>
           <div class="field"><span class="lbl">Tình trạng</span><div class="seg"><button class="${RF.status !== 'duyet' ? 'on' : ''}" data-act="rStatus" data-v="thu">Bản thử</button><button class="${RF.status === 'duyet' ? 'on' : ''}" data-act="rStatus" data-v="duyet">Đã duyệt vị</button></div></div>
@@ -383,7 +549,7 @@
         <div class="card"><h3>Bốn tầng vị</h3><div class="fgrid">${[['dau', 'Hương đầu'], ['giua', 'Hương giữa'], ['nen', 'Hương nền'], ['hau', 'Hậu vị']].map(([k, n]) => `<div class="field"><label for="rL${k}">${n}</label><input id="rL${k}" class="input" value="${esc((RF.layers || {})[k] || '')}" data-in="rLayer" data-k="${k}"></div>`).join('')}</div></div>
         <div class="card"><div class="field"><label for="rSteps">Cách làm</label><textarea id="rSteps" class="input" rows="5" data-in="rText" data-k="steps" placeholder="Các bước, lưu ý nhiệt độ…">${esc(RF.steps)}</textarea></div></div>
       </div><div class="stack">
-        <div class="card"><h3>Nguyên liệu chính dùng cho vị này</h3><p class="small muted" style="margin:0 0 10px">Khi lên đơn vị này, chọn được trong các loại sau.</p><div class="stack" style="gap:8px">${prods.filter(p => p.kind === (RF.kind || 'thit')).map(p => { const other = p.recipeId && p.recipeId !== RF.id ? Data.recipe(p.recipeId) : null; return `<label class="check"><input type="checkbox" data-ch="rProd" value="${p.id}" ${(RF.meats || []).includes(p.id) ? 'checked' : ''}>${dish(p)}<span class="grow">${esc(p.name)}</span></label>`; }).join('')}</div></div>
+        <div class="card"><h3>Nguyên liệu chính dùng cho vị này</h3><p class="small muted" style="margin:0 0 10px">Khi lên đơn vị này, chọn được trong các loại sau.</p><div class="stack" style="gap:8px">${prods.filter(p => Data.kindOk({ kind: RF.kind || 'thit' }, p)).map(p => { const other = p.recipeId && p.recipeId !== RF.id ? Data.recipe(p.recipeId) : null; return `<label class="check"><input type="checkbox" data-ch="rProd" value="${p.id}" ${(RF.meats || []).includes(p.id) ? 'checked' : ''}>${dish(p)}<span class="grow">${esc(p.name)}</span></label>`; }).join('')}</div></div>
         <div class="card"><h3>Thử tính</h3><div class="field"><label for="rTry">Cho bao nhiêu kg thịt/cá sống?</label><div class="unit-wrap"><input id="rTry" class="input big" inputmode="decimal" value="${esc(RF.tryKg)}" data-in="rTry"><span class="u">kg</span></div></div><div class="sum" style="margin-top:10px" data-rtry></div></div>
       </div></div>
       <div class="sumbar"><div class="grow small muted">Lưu xong, đơn và mẻ chưa sơ chế tự rã lại theo định lượng mới.</div><button class="btn hide-m" data-go="#/kitchen">Huỷ</button><button class="btn pri lg" data-act="rSave">${icon('check')}Lưu công thức</button></div>${live ? '</details>' : ''}`;
@@ -406,7 +572,7 @@
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('editbox')) App.st.recipeOpen = e.target.open; }, true);
   INP.rText = (el) => { RF[el.dataset.k] = el.value; };
   INP.rLayer = (el) => { RF.layers = RF.layers || {}; RF.layers[el.dataset.k] = el.value; };
-  ACT.rKind = (el) => { RF.kind = el.dataset.v; RF.meats = (RF.meats || []).filter(id => Data.product(id).kind === RF.kind); App._keep = true; const keep = App.dirty; App.render(); App.dirty = true || keep; };
+  ACT.rKind = (el) => { RF.kind = el.dataset.v; RF.meats = (RF.meats || []).filter(id => Data.kindOk(RF, Data.product(id))); App._keep = true; const keep = App.dirty; App.render(); App.dirty = true || keep; };
   ACT.rStatus = (el) => { RF.status = el.dataset.v; el.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el)); App.dirty = true; };
   CHG.rVerified = (el) => { RF.sourceVerified = el.checked; };
   INP.rNum = (el) => { const r = Data.parseNum(el.value); el.classList.toggle('err', !r.ok); if (r.ok) RF[el.dataset.k] = r.value; };
@@ -463,7 +629,7 @@
       <div class="field"><label for="pPrice" data-plbl>Giá bán (đ/${kind === 'khac' ? 'đơn vị' : 'kg'})</label><input id="pPrice" class="input" inputmode="numeric" value="${p && p.price ? p.price.toLocaleString('vi-VN') : ''}"></div>
       <div class="field" data-pmeat><label for="pFee">Công làm nguyên liệu khách (đ/kg)</label><input id="pFee" class="input" inputmode="numeric" value="${p && p.fee ? p.fee.toLocaleString('vi-VN') : ''}"></div>
       <div class="field hidden" data-pother><label for="pUnit">Đơn vị</label><input id="pUnit" class="input" value="${esc(p && p.kind === 'khac' ? p.unit : 'chai')}"></div>
-      <div class="field full" data-pmeat><label for="pRc">Vị mặc định khi lên đơn</label><select id="pRc" class="input"><option value="">— Chưa có vị mặc định —</option>${rs.map(r => `<option value="${r.id}" ${p && p.recipeId === r.id ? 'selected' : ''}>${esc(Data.rLabel(r))} (${r.kind === 'ca' ? 'cá' : 'thịt'})</option>`).join('')}</select><div class="hint">Khi lên đơn vẫn chọn được mã vị khác cùng loại thịt/cá.</div></div></div>`,
+      <div class="field full" data-pmeat><label for="pRc">Vị mặc định khi lên đơn</label><select id="pRc" class="input"><option value="">— Chưa có vị mặc định —</option>${rs.map(r => `<option value="${r.id}" ${p && p.recipeId === r.id ? 'selected' : ''}>${esc(Data.rLabel(r))} (${r.kind === 'ca' ? 'cá' : r.kind === 'chung' ? 'thịt & cá' : 'thịt'})</option>`).join('')}</select><div class="hint">Khi lên đơn vẫn chọn được mã vị khác cùng loại thịt/cá.</div></div></div>`,
       foot: `${p ? `<button class="btn ${p.archived ? '' : 'danger'}" data-act="pArch" data-id="${p.id}">${p.archived ? 'Bán lại' : 'Ngừng bán'}</button>` : ''}<button class="btn pri" data-act="pSave" data-id="${p ? p.id : ''}">Lưu</button>` });
     App.st.prod = { ctx, kind }; pKindUpd();
   };

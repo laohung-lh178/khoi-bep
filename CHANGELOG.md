@@ -1,4 +1,12 @@
 # CHANGELOG
+## 5.0.0 — 14/12/2026
+- **SOP ướp theo phần cắt**: 6 vị SM01–SM06 dùng chung thịt & cá; tách riêng 27 hồ sơ loài/phần cắt (gà, vịt, heo nhà, bê, bò, dê, cá) gồm có xương hay không, khung ướp mát, nhiệt khoang, khung giờ xông thử, điểm đo bắt buộc, ngưỡng an toàn (gà/vịt 74°C; heo nhà, bê, bò, dê nguyên miếng 63°C + nghỉ 3 phút; cá 63°C), mục tiêu kết cấu. Heo đen lai chưa phân loại giữ 74°C.
+- Chân bê, chân dê nguyên khối và đùi bê/dê nguyên da: giờ xông **"Chờ xác lập bằng mẻ thử"** — không mượn giờ của phần cắt khác, app không bịa giờ xong.
+- **Phiếu mẻ 9 bước**: Nhận → Sơ chế → Cân gia vị → Ướp mát → Làm ráo → Xông/nấu → Đo chín/nghỉ → Làm nguội → QC/đóng gói. Mỗi bước ghi người làm + giờ. Sơ chế chọn cơ sở cân (còn xương/rút xương) và độ dày; cân gia vị chọn hệ số vị từng nhóm; xông ghi nhiệt khoang, dăm, số lượt.
+- **Chặn duyệt**: thiếu điểm đo, một điểm dưới ngưỡng (giữ mẻ), thiếu giờ nghỉ, làm nguội quá 57→21°C trong 2 giờ hoặc ≤5°C trong 6 giờ (giữ mẻ). QC phải là người khác người đo chín/làm nguội; QC có nút "không xuất".
+- **Hướng dẫn ướp nguyên phần** (Menu): ảnh tập huấn 3 tab Gà nguyên con / Chân bê / Chân dê, bộ chọn nguyên da, tính gia vị theo kg thực, ghi mẻ thử (điểm đo, giờ ướp, cách xếp, độ mềm).
+- **Bảng giá & gia công** (Menu → Bảng giá): 18 món theo dự toán 14/12/2026; giá bán/kg thành phẩm và phí gia công/kg nguyên liệu được áp vào món. Máy tính theo công thức mục 6 (Q, Y, giờ máy, giá mua, gia vị, phí kênh, tỷ lệ bán, lãi mục tiêu), phí chạy riêng cho mẻ nhỏ. Thêm món xương heo, xương bò, cá basa.
+- Giờ xong của mẻ = bắt đầu + sơ chế + ướp tối thiểu + xông tối đa theo hồ sơ + làm nguội (cài được).
 ## 4.4.0 — 08/12/2026
 - **Không gãy chữ khi máy phóng to cỡ chữ**: chiều cao dòng và điểm ngắt chuyển sang đơn vị tương đối; lưới (thống kê, lịch, menu, mẻ, form) tự giảm số cột theo cỡ chữ; nút, nhãn, chip xuống dòng theo từ, không bẻ giữa chữ; mã vị, mã khách, mã đơn, số + đơn vị luôn liền một khối.
 - Lịch: "Hôm nay" và "14 ngày tới" xếp chồng trên điện thoại; tiêu đề tháng không vỡ chữ.

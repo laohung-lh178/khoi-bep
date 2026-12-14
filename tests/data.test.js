@@ -6,9 +6,9 @@ const thr = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } }
 Data.setClock('2026-12-07T08:00:00+07:00');
 Data.load();
 const S = () => Data.state;
-ok('Dữ liệu mẫu: chỉ 6 vị SM01–SM06 (không còn công thức nền), 9 món, 6 đơn, 4 mẻ', S().recipes.length === 6 && S().recipes.every(r => /^SM0[1-6]$/.test(r.code)) && S().products.length === 9 && S().orders.length === 6 && S().batches.length === 4);
+ok('Dữ liệu mẫu: chỉ 6 vị SM01–SM06 (không còn công thức nền), 9 món cũ + 22 phần cắt SOP + 3 món bảng giá, 6 đơn, 4 mẻ', S().recipes.length === 6 && S().recipes.every(r => /^SM0[1-6]$/.test(r.code)) && S().products.length === 34 && S().orders.length === 6 && S().batches.length === 4);
 ok('Mỗi vị có ảnh riêng theo mã', S().recipes.every(r => r.photo === 'img/' + r.code.toLowerCase() + '.webp'));
-ok('SM02 dùng ba chỉ hoặc nạc vai có mỡ; SM06 dùng nạm bò hoặc vai trâu', Data.recipe('r_sm02').meats.join() === 'm_bachi,m_vaimo' && Data.recipe('r_sm06').meats.join() === 'm_nambo,m_trau');
+ok('SM02 vẫn có ba chỉ, nạc vai mỡ; SM06 vẫn có nạm bò, vai trâu (+ phần cắt SOP gợi ý)', ['m_bachi', 'm_vaimo'].every(x => Data.recipe('r_sm02').meats.includes(x)) && ['m_nambo', 'm_trau', 'm_be_chan'].every(x => Data.recipe('r_sm06').meats.includes(x)));
 ok('Mọi gia vị cân bằng gram (kể cả nước mắm, dầu)', S().ingredients.every(i => i.unit === 'g'));
 
 /* §5.5 — tổng gia vị 1 kg đã sơ chế */
@@ -40,7 +40,9 @@ ok('Đã xác minh nguồn mật → dùng tên "Mật Rừng Tây Nguyên"', Da
 const b = Actions.saveBatch({ startAt: Data.today() + 'T09:00', name: 'Test' });
 const o = Actions.saveOrder({ customerName: 'T', lines: [{ productId: 'm_cachem', gram: 1000, recipeId: 'r_sm05' }, { productId: 'm_bachi', gram: 750, owner: 'CUSTOMER', recipeId: 'r_sm02' }, { productId: 'm_heoden', gram: 1000, recipeId: 'r_sm01' }] });
 ok('Khách chọn SM05 cho cá chẽm → dòng mang đúng mã', o.lines[0].recipeId === 'r_sm05');
-ok('Không cho dùng vị cá (SM05) cho thịt heo', /dành cho cá/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_heoden', gram: 1000, recipeId: 'r_sm05' }] }))));
+ok('SM01–SM06 là vị chung thịt & cá theo SOP (hồ sơ phần cắt tách khỏi vị)', ['r_sm01', 'r_sm05'].every(id => Data.recipe(id).kind === 'chung'));
+const rCa = Actions.saveRecipe({ code: 'CA01', kind: 'ca', name: 'Cá thử', prep: 0.9, cook: 0.8, lines: [{ ingredientId: 'i_muoi', perKg: 5 }], meats: ['m_caloc'] });
+ok('Vị đặt riêng cho cá thì không dùng cho thịt heo', /dành cho cá/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_heoden', gram: 1000, recipeId: rCa.id }] }))));
 ok('Không chọn mã → lấy vị mặc định của nguyên liệu (vai trâu → SM06)', Actions.saveOrder({ customerName: 'y', lines: [{ productId: 'm_trau', gram: 500 }] }).lines[0].recipeId === 'r_sm06');
 o.lines.forEach(l => Actions.assignLine(o.id, l.id, b.id));
 let bd = Data.breakdown(Data.batch(b.id));
@@ -60,27 +62,32 @@ ok('Thêm vị SM07 cho gà: có nguyên liệu mới, gà nhận vị mặc đ�
 ok('Dòng gà đang chờ tự nhận vị SM07 → hết báo thiếu', !Data.breakdown(Data.batch(b.id)).missing.length);
 ok('Mã công thức trùng bị chặn', /đã có/.test(thr(() => Actions.saveRecipe({ code: 'SM01', kind: 'thit', name: 'x', prep: 1, cook: 1, lines: [{ ingredientId: 'i_muoi', perKg: 1 }] }))));
 ok('Thiếu mã bị chặn', /mã/.test(thr(() => Actions.saveRecipe({ code: '', kind: 'thit', name: 'x', prep: 1, cook: 1, lines: [{ ingredientId: 'i_muoi', perKg: 1 }] }))));
-ok('Không gán thịt heo cho vị cá SM05', /không cùng loại/.test(thr(() => Actions.saveRecipe({ ...Data.recipe('r_sm05'), meats: ['m_heoden'] }))));
+ok('Không gán thịt heo cho vị riêng cá', /không cùng loại/.test(thr(() => Actions.saveRecipe({ ...Data.recipe(rCa.id), meats: ['m_heoden'] }))));
+Actions.deleteRecipe(rCa.id);
 
 /* Tiền, trạng thái */
-ok('Tiền: cá chẽm 1 kg 580.000 + ba chỉ khách 0,75 × 60.000 + heo đen 520.000', Data.orderSum(Data.order(o.id)).total === 580000 + 45000 + 520000);
+ok('Tiền theo bảng giá 14/12: cá chẽm 1 kg 425.000 + ba chỉ khách 0,75 × 85.000 + heo đen 465.000', Data.orderSum(Data.order(o.id)).total === 425000 + 63750 + 465000, Data.orderSum(Data.order(o.id)).total);
 ok('Cọc lớn hơn tổng bị chặn', /cọc/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_goden', qty: 1 }], deposit: 999999 }))));
 ok('Thu vượt bị chặn', /Vượt/.test(thr(() => Actions.addPayment(o.id, 99999999))));
 ok('Giờ nhận sau giờ giao bị chặn', /trước giờ giao/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_heoden', gram: 1000, owner: 'CUSTOMER' }], receiveAt: '2026-12-10T10:00', dueAt: '2026-12-09T10:00' }))));
 ok('Rượu không nhận "của khách"', /không nhận/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_goden', qty: 1, owner: 'CUSTOMER' }] }))));
 ok('Đơn đã xếp mẻ → Đã lên lịch', Data.orderStatus(Data.order(o.id)) === 'Đã lên lịch');
 
-/* Quy trình 8 bước + bản chụp công thức */
+/* Quy trình 9 bước SOP + bản chụp công thức */
+const BY = { by: 'Chị Hai' };
 const tickAll = (bid, k) => { const n = Actions.checkCount(Data.batch(bid), k); for (let i = 0; i < n; i++) Actions.setCheck(bid, k, i, true); if (k === 'check') Data.batchRoster(Data.batch(bid)).forEach(r => Actions.setCheck(bid, k, 'r:' + r.key, true)); };
-ok('Không nhảy bước', /bước 1/.test(thr(() => Actions.confirmStep(b.id, 'prep'))));
-ok('Chưa đánh dấu đủ hàng từng khách (theo mã KH) thì không chốt được mẻ', /Chưa xác nhận đủ hàng: KH\d{3}/.test(thr(() => Actions.confirmStep(b.id, 'check'))));
+ok('Quy trình 9 bước theo SOP: Nhận → Sơ chế → Cân → Ướp mát → Làm ráo → Xông → Đo chín → Làm nguội → QC', Data.FLOW.map(x => x.key).join() === 'check,prep,weigh,marinate,dry,oven,cook,cool,pack');
+ok('Không nhảy bước', /bước 1/.test(thr(() => Actions.confirmStep(b.id, 'prep', BY))));
+ok('Chưa đánh dấu đủ hàng từng khách (theo mã KH) thì không chốt được mẻ', /Chưa xác nhận đủ hàng: KH\d{3}/.test(thr(() => Actions.confirmStep(b.id, 'check', BY))));
 ok('Chốt mẻ liệt kê từng khách theo mã + mã đơn', Data.batchRoster(Data.batch(b.id)).every(r => !r.order || (/^KH\d{3}$/.test(r.code) && r.orderCode)));
-tickAll(b.id, 'check'); Actions.confirmStep(b.id, 'check');
-ok('Qua bước 1 → Đang làm', Data.batch(b.id).status === 'doing');
+tickAll(b.id, 'check');
+ok('Thiếu tên người thực hiện → chặn', /tên người thực hiện/.test(thr(() => Actions.confirmStep(b.id, 'check'))));
+Actions.confirmStep(b.id, 'check', BY);
+ok('Qua bước 1 → Đang làm, ghi người làm + giờ', Data.batch(b.id).status === 'doing' && Data.batch(b.id).flow.by.check.name === 'Chị Hai');
 tickAll(b.id, 'prep');
-ok('Sơ chế thiếu kg thực bị chặn', /kg sau sơ chế/.test(thr(() => Actions.confirmStep(b.id, 'prep'))));
-Data.breakdown(Data.batch(b.id)).groups.forEach(x => Actions.setStepValue(b.id, 'prepKg', x.key, x.key.startsWith('m_heoden') ? 1.8 : +(x.prepEst.toFixed(3))));
-Actions.confirmStep(b.id, 'prep');
+ok('Sơ chế thiếu kg thực bị chặn', /kg sau sơ chế/.test(thr(() => Actions.confirmStep(b.id, 'prep', BY))));
+Data.breakdown(Data.batch(b.id)).groups.forEach(x => { Actions.setStepValue(b.id, 'prepKg', x.key, x.key.startsWith('m_heoden') ? 1.8 : +(x.prepEst.toFixed(3))); if (x.cut && x.cut.bone) Actions.setStepValue(b.id, 'basis', x.key, 'co'); });
+Actions.confirmStep(b.id, 'prep', BY);
 ok('Sau sơ chế giữ bản chụp công thức của mẻ', !!Data.batch(b.id).recipeSnap && !!Data.batch(b.id).recipeSnap.r_sm01);
 const before = Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices[0].need;
 ok('Gia vị tính theo kg sơ chế thực (SM01 1,8 kg → mắm 36)', near(before, 36));
@@ -88,20 +95,40 @@ Actions.saveRecipe({ ...Data.recipe('r_sm01'), lines: Data.recipe('r_sm01').line
 ok('Sửa công thức SM01 sau đó: mẻ cũ vẫn giữ định mức đã chốt', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices[0].need, 36));
 ok('…còn tính nhanh/mẻ mới dùng định mức mới (25 g/kg)', near(Data.calcRecipe('r_sm01', 1, 'prepped').spices[0].need, 25));
 ok('Qua sơ chế thì khoá thêm/gỡ món', /sơ chế/.test(thr(() => Actions.assignLine(o.id, o.lines[0].id, null))));
-tickAll(b.id, 'weigh'); Actions.confirmStep(b.id, 'weigh');
-tickAll(b.id, 'marinate'); Actions.confirmStep(b.id, 'marinate');
+const g01 = Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01');
+Actions.setStepValue(b.id, 'level', g01.key, 0.8);
+ok('Hệ số vị 80% áp vào mẻ (mắm 36 → 28,8)', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.key === g01.key).spices[0].need, 28.8));
+ok('Hệ số vị ngoài 50–150% bị chặn', /hệ số|Hệ số/.test(thr(() => Actions.setStepValue(b.id, 'level', g01.key, 3))));
+Actions.setStepValue(b.id, 'level', g01.key, 1);
+tickAll(b.id, 'weigh'); Actions.confirmStep(b.id, 'weigh', BY);
+tickAll(b.id, 'marinate'); Actions.confirmStep(b.id, 'marinate', BY);
+tickAll(b.id, 'dry'); Actions.confirmStep(b.id, 'dry', BY);
 tickAll(b.id, 'oven');
-ok('Chưa đủ giờ ướp → hỏi lại', /^EARLY:/.test(thr(() => Actions.confirmStep(b.id, 'oven'))));
-Actions.confirmStep(b.id, 'oven', { force: true });
+ok('Chưa ghi nhiệt khoang → chặn vào lò', /nhiệt khoang/.test(thr(() => Actions.confirmStep(b.id, 'oven', { ...BY, force: true }))));
+Actions.setStepValue(b.id, 'oven', 'cab', 125);
+ok('Chưa đủ giờ ướp → hỏi lại', /^EARLY:/.test(thr(() => Actions.confirmStep(b.id, 'oven', BY))));
+Actions.confirmStep(b.id, 'oven', { ...BY, force: true });
 tickAll(b.id, 'cook');
-Data.breakdown(Data.batch(b.id)).groups.forEach(x => Actions.setStepValue(b.id, 'core', x.key, 70));
-ok('SM01 (heo đen lai) 70°C → không qua, cần 74', /cần ≥ 74/.test(thr(() => Actions.confirmStep(b.id, 'cook'))));
-Data.breakdown(Data.batch(b.id)).groups.forEach(x => Actions.setStepValue(b.id, 'core', x.key, 75));
-Actions.confirmStep(b.id, 'cook');
-tickAll(b.id, 'cool'); Actions.confirmStep(b.id, 'cool');
-tickAll(b.id, 'pack'); Actions.confirmStep(b.id, 'pack');
-ok('Xong bước 8 → mẻ Xong, đơn chờ giao', Data.batch(b.id).status === 'done' && Data.orderStatus(Data.order(o.id)) === 'Xong · chờ giao');
-ok('Xác nhận lặp sau khi xong bị chặn', /hoàn thành tất cả/.test(thr(() => Actions.confirmStep(b.id, 'pack'))));
+const gs = Data.breakdown(Data.batch(b.id)).groups;
+ok('Thiếu điểm đo bắt buộc → chặn', /Thiếu điểm đo/.test(thr(() => Actions.confirmStep(b.id, 'cook', { by: 'Anh Ba' }))));
+gs.forEach(x => x.probes.forEach((_, i) => Actions.setStepValue(b.id, 'probe', x.key + '|' + i, 70)));
+ok('SM01 (heo đen lai) 70°C → GIỮ MẺ, cần 74', /GIỮ MẺ.*cần ≥ 74/.test(thr(() => Actions.confirmStep(b.id, 'cook', { by: 'Anh Ba' }))) && Data.batch(b.id).hold && Data.batch(b.id).hold.type === 'cook');
+gs.forEach(x => x.probes.forEach((_, i) => Actions.setStepValue(b.id, 'probe', x.key + '|' + i, 75)));
+ok('Thịt nguyên miếng thiếu giờ nghỉ 3 phút → chặn', /nghỉ/.test(thr(() => Actions.confirmStep(b.id, 'cook', { by: 'Anh Ba' }))));
+gs.filter(x => x.restMin).forEach(x => Actions.setStepValue(b.id, 'rest', x.key, 5));
+Actions.confirmStep(b.id, 'cook', { by: 'Anh Ba' });
+ok('Đạt nhiệt + nghỉ → bỏ giữ mẻ', !Data.batch(b.id).hold);
+tickAll(b.id, 'cool');
+ok('Làm nguội thiếu mốc → chặn', /mốc|57/.test(thr(() => Actions.confirmStep(b.id, 'cool', { by: 'Anh Ba' }))));
+const dd = Data.today();
+Actions.setStepValue(b.id, 'cool', 't57', dd + 'T14:00'); Actions.setStepValue(b.id, 'cool', 't21', dd + 'T15:40'); Actions.setStepValue(b.id, 'cool', 't5', dd + 'T19:00');
+Actions.confirmStep(b.id, 'cool', { by: 'Anh Ba' });
+ok('Làm nguội trong giới hạn (1g40 + 5g) → không giữ', !Data.batch(b.id).hold);
+tickAll(b.id, 'pack');
+ok('QC trùng người đo chín → chặn (QC độc lập)', /độc lập|khác/.test(thr(() => Actions.confirmStep(b.id, 'pack', { by: 'Anh Ba' }))));
+Actions.confirmStep(b.id, 'pack', { by: 'Cô Tư' });
+ok('QC duyệt → mẻ Xong, đơn chờ giao', Data.batch(b.id).status === 'done' && Data.orderStatus(Data.order(o.id)) === 'Xong · chờ giao');
+ok('Xác nhận lặp sau khi xong bị chặn', /hoàn thành tất cả/.test(thr(() => Actions.confirmStep(b.id, 'pack', { by: 'Cô Tư' }))));
 Actions.undoStep(b.id);
 ok('Mở lại bước cuối → Đang làm', Data.batch(b.id).status === 'doing');
 
@@ -124,7 +151,9 @@ ok('Mỗi ngày 3 ca: sáng 06:00 · trưa 11:00 · chiều 16:00', Data.slots()
 ok('Mẻ mẫu đều gắn ngày + ca, giờ bắt đầu đúng giờ ca', Data.liveBatches().every(b => b.day && b.slot && b.startAt === Data.slotStart(b.day, b.slot)));
 const LB = [{ productId: 'm_bachi', recipeId: 'r_sm02', gram: 1500, owner: 'MINE' }];
 const sg1 = Data.suggestSlot({ dueAt: D1 + 'T16:00', lines: LB });
-ok('Giờ xong = bắt đầu + 60 sơ chế + 360 ướp SM02 + 240 lò→đóng gói', sg1.readyAt === Data.addMinutes(sg1.startAt, 660), sg1.startAt + ' → ' + sg1.readyAt);
+const tb = Data.timingOf(Data.product('m_bachi'), Data.recipe('r_sm02'));
+ok('Ba chỉ theo hồ sơ: ướp tối thiểu 360 ph, xông tối đa 240 ph', tb.mar === 360 && tb.smoke === 240 && tb.cut.id === 'heo_bachi');
+ok('Giờ xong ≥ bắt đầu + 60 sơ chế + 360 ướp + 240 xông + 120 làm nguội (lấy món lâu nhất trong mẻ)', sg1.readyAt >= Data.addMinutes(sg1.startAt, 780), sg1.startAt + ' → ' + sg1.readyAt);
 ok('Giao mai 16:00 → mẻ chiều nay (muộn nhất còn kịp)', sg1.day === T && sg1.slot === 's3' && sg1.why === 'ok', sg1.label);
 const sg2 = Data.suggestSlot({ dueAt: T + 'T12:00', lines: LB });
 ok('Giao trưa nay → không mẻ nào kịp, báo trễ', sg2.why === 'late');
@@ -172,5 +201,73 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
   const old = JSON.parse(JSON.stringify(Data.state)); const r1 = old.recipes.find(r => r.id === 'r_sm01'); r1.specV = 1; r1.lines = [{ ingredientId: 'i_mam', perKg: 22 }]; r1.name = 'Cũ'; old.customers.forEach(c => delete c.code);
   Data.role = 'admin'; Actions.importData(JSON.stringify(old));
   ok('Dữ liệu bản cũ được nâng cấp lên bảng 6 vị mới + gán mã KH', Data.recipe('r_sm01').name === 'Hương Rừng Nguyên Bản' && Data.recipe('r_sm01').lines.length === 12 && Data.state.customers.every(c => /^KH\d{3}$/.test(c.code)));
+}
+
+/* v5.0 — Ba bài kiểm bắt buộc của SOP theo phần cắt */
+{
+  const sopRun = (productId, recipeId, kgRaw) => {
+    const day = Data.addDays(Data.today(), 20);
+    const ord = Actions.saveOrder({ customerName: 'SOP ' + productId, lines: [{ productId, recipeId, gram: kgRaw * 1000 }], dueAt: Data.addDays(day, 1) + 'T18:00', slot: day + '|s1' });
+    const id = ord.lines[0].batchId; const by = { by: 'Chị Hai' };
+    const tk = (k) => { const n = Actions.checkCount(Data.batch(id), k); for (let i = 0; i < n; i++) Actions.setCheck(id, k, i, true); if (k === 'check') Data.batchRoster(Data.batch(id)).forEach(r => Actions.setCheck(id, k, 'r:' + r.key, true)); };
+    tk('check'); Actions.confirmStep(id, 'check', by); tk('prep');
+    Data.breakdown(Data.batch(id)).groups.forEach(g => { Actions.setStepValue(id, 'prepKg', g.key, kgRaw); if (g.cut && g.cut.bone) Actions.setStepValue(id, 'basis', g.key, 'co'); });
+    Actions.confirmStep(id, 'prep', by); ['weigh', 'marinate', 'dry'].forEach(k => { tk(k); Actions.confirmStep(id, k, by); });
+    tk('oven'); Actions.setStepValue(id, 'oven', 'cab', 140); Actions.confirmStep(id, 'oven', { ...by, force: true }); tk('cook');
+    return id;
+  };
+  // 1) Gà nguyên con: một điểm dưới 74°C → giữ mẻ
+  const idG = sopRun('m_ga_nguyen', 'r_sm01', 1.5);
+  const allG = Data.breakdown(Data.batch(idG)).groups; const gG = allG.find(g => g.cut && g.cut.id === 'ga_nguyen');
+  allG.filter(g => g !== gG).forEach(g => { g.probes.forEach((_, i) => Actions.setStepValue(idG, 'probe', g.key + '|' + i, 80)); if (g.restMin) Actions.setStepValue(idG, 'rest', g.key, 5); });
+  ok('SOP-1 · Gà nguyên con có 3 điểm đo bắt buộc, ngưỡng 74°C', gG.cut.id === 'ga_nguyen' && gG.probes.length === 3 && gG.coreTemp === 74);
+  [76, 72, 75].forEach((t, i) => Actions.setStepValue(idG, 'probe', gG.key + '|' + i, t));
+  const eG = thr(() => Actions.confirmStep(idG, 'cook', { by: 'Anh Ba' }));
+  ok('SOP-1 · Một điểm 72°C (< 74) → GIỮ MẺ, không qua bước đo chín', /^GIỮ MẺ/.test(eG) && Data.batch(idG).hold && Data.batch(idG).hold.type === 'cook' && Data.FLOW[Data.flowIndex(Data.batch(idG))].key === 'cook', eG);
+  ok('SOP-1 · Mẻ bị giữ thì QC không duyệt xuất được', /giữ|bước/.test(thr(() => Actions.confirmStep(idG, 'pack', { by: 'Cô Tư' }))));
+  Actions.setStepValue(idG, 'probe', gG.key + '|1', 75); Actions.confirmStep(idG, 'cook', { by: 'Anh Ba' });
+  ok('SOP-1 · Nấu tiếp, đo lại đạt → bỏ giữ mẻ', !Data.batch(idG).hold);
+  // làm nguội vượt giới hạn → giữ mẻ, QC không duyệt
+  const n = Actions.checkCount(Data.batch(idG), 'cool'); for (let i = 0; i < n; i++) Actions.setCheck(idG, 'cool', i, true);
+  const dd = Data.addDays(Data.today(), 20);
+  Actions.setStepValue(idG, 'cool', 't57', dd + 'T14:00'); Actions.setStepValue(idG, 'cool', 't21', dd + 'T16:30'); Actions.setStepValue(idG, 'cool', 't5', dd + 'T19:00');
+  Actions.confirmStep(idG, 'cool', { by: 'Anh Ba' });
+  ok('Làm nguội 57→21°C mất 2g30 (> 2 giờ) → giữ mẻ', Data.batch(idG).hold && Data.batch(idG).hold.type === 'cool');
+  const m = Actions.checkCount(Data.batch(idG), 'pack'); for (let i = 0; i < m; i++) Actions.setCheck(idG, 'pack', i, true);
+  ok('…QC không duyệt xuất mẻ đang giữ', /giữ/.test(thr(() => Actions.confirmStep(idG, 'pack', { by: 'Cô Tư' }))));
+  Actions.qcReject(idG, 'Cô Tư', 'Làm nguội quá giờ');
+  ok('QC không xuất → mẻ huỷ, món quay về chờ xếp mẻ', Data.batch(idG).status === 'cancelled' || Data.batch(idG).cancelled || Data.batch(idG).deleted);
+  // 2) Chân bê nguyên khối không mượn giờ của bắp bê khoanh
+  const tChan = Data.timingOf(Data.product('m_be_chan'), Data.recipe('r_sm06'));
+  const tBap = Data.timingOf(Data.product('m_be_bap'), Data.recipe('r_sm06'));
+  ok('SOP-2 · Bắp bê khoanh có khung xông thử 3–6 giờ', tBap.smoke === 360 && !tBap.unknown);
+  ok('SOP-2 · Chân bê nguyên khối: giờ xông "chờ xác lập", không mượn giờ bắp khoanh', tChan.smoke === null && tChan.unknown && tChan.cut.id === 'be_chan_nguyen');
+  const sgC = Data.suggestSlot({ dueAt: Data.addDays(Data.today(), 3) + 'T18:00', lines: [{ productId: 'm_be_chan', recipeId: 'r_sm06', gram: 4000, owner: 'MINE' }] });
+  ok('SOP-2 · Gợi ý mẻ cho chân bê không bịa giờ xong (readyAt rỗng, lý do unknown)', sgC && sgC.readyAt == null && sgC.why === 'unknown', sgC && sgC.why);
+  ok('SOP-2 · Đùi bê / dê nguyên da cũng chờ xác lập', Data.cut('be_dui_da').time === null && Data.cut('de_dui_da').time === null && Data.cut('be_dui_da').skin);
+  // 3) 0,75 kg cá, SM05 mức 80% → mắm 10,8 g, vỏ quýt 1,08 g
+  const c3 = Data.calcLevel('r_sm05', 0.75, 'prepped', 0.8); const sp = (n) => (c3.spices.find(x => x.name.startsWith(n)) || {}).need;
+  ok('SOP-3 · 0,75 kg cá SM05 mức 80% → nước mắm đúng 10,8 g', near(sp('Nước mắm'), 10.8), sp('Nước mắm'));
+  ok('SOP-3 · …vỏ quýt đúng 1,08 g', near(sp('Vỏ quýt'), 1.08), sp('Vỏ quýt'));
+  ok('Ngưỡng an toàn tách theo nhóm: gà/vịt 74, thịt nguyên miếng 63 + nghỉ 3, cá 63', Data.cut('vit_uc').coreMin === 74 && Data.cut('bo_than').coreMin === 63 && Data.cut('bo_than').restMin === 3 && Data.cut('ca_loc_phile').coreMin === 63 && !Data.cut('ca_loc_phile').restMin);
+  ok('Heo đen lai chưa phân loại giữ ngưỡng 74°C', Data.product('m_heoden').coreMin === 74);
+}
+
+/* v5.0 — Bảng giá & gia công (mục 6–7 file giá 14/12/2026) */
+{
+  const near1 = (a, b, t = 0.051) => Math.abs(a - b) <= t;
+  const DOC = { m_bachi: [363.7, 455, 126.3, 1764], m_heoden: [344.5, 435, 120.5, 1753], m_vaimo: [246.5, 310, 78.5, 1490], m_heo_suon: [258.7, 325, 96.3, 1610], m_heo_changio: [193.5, 245, 71.5, 1891], m_xuong_heo: [135.1, 170, 39.9, 1056], m_bo_than: [366.6, 460, 128.4, 1869], m_nambo: [415.2, 520, 149.8, 2190], m_bo_suon: [367.6, 460, 127.4, 2018], m_xuong_bo: [123.9, 155, 41.1, 1214], m_de_dui: [380.1, 480, 129.9, 1980], m_de_dui_da: [353.2, 445, 131.8, 2402], m_be_dui_da: [358.6, 450, 136.4, 2563], m_ga_nguyen: [204.7, 260, 75.3, 1627], m_vit_nguyen: [200.6, 255, 74.4, 1875], m_ca_basa: [155.0, 195, 60.0, 1263], m_caloc: [251.0, 315, 84.0, 1374], m_cachem: [308.9, 390, 116.1, 1368] };
+  const miss = Data.PRICE_ROWS.filter(r => { const c = Data.costCalc({ Q: 35, Y: 1 - r.loss / 100, T: (r.T[0] + r.T[1]) / 2, P: r.P, G: r.G, sell: r.sell, fee: r.fee }); const d = DOC[r.pid]; return !(near1(c.V, d[0]) && c.floor20 === d[1] && near1(c.profitPerKg, d[2]) && Math.abs(c.profitFee - d[3]) <= 2); }).map(r => r.name);
+  ok('Bảng giá: 18 món tính lại khớp file (vốn/kg TP, sàn 20%, lãi/kg, lãi gia công mẻ 35 kg)', Data.PRICE_ROWS.length === 18 && !miss.length, miss.join(', '));
+  const ex = Data.costCalc({ Q: 35, Y: 0.7, T: 5, P: 220, G: 18, sell: 490, fee: 85 }); const tot = Object.values(ex.cost).reduce((a, b) => a + b, 0);
+  ok('Ví dụ ba chỉ đen 35 kg: TP 24,5 · tổng chi 8.911 · lãi bán 3.094 · gia công lãi 1.764', near1(ex.out, 24.5) && Math.round(tot) === 8911 && Math.round(ex.profitSell) === 3094 && Math.round(ex.profitFee) === 1764, [ex.out, tot, ex.profitSell, ex.profitFee].join(' / '));
+  ok('Hao 35% → TP 22,75 kg, lãi bán 2.250,5', near1(Data.costCalc({ Q: 35, Y: 0.65, T: 5, P: 220, G: 18, sell: 490 }).profitSell, 2250.5));
+  const so = Data.costCalc({ Q: 5, Y: 0.7, T: 5, P: 220, G: 18, fee: 85 });
+  ok('Chạy riêng 5 kg: C = 100,6/kg, nên thu 135/kg thay vì 85', near1(so.C, 100.6) && so.feeSolo === 135);
+  ok('Chặn Q ≤ 0, Y ngoài (0,1], f + m ≥ 1', !Data.costCalc({ Q: 0, Y: 0.7, T: 5, P: 1, G: 1 }).ok && !Data.costCalc({ Q: 1, Y: 1.2, T: 5, P: 1, G: 1 }).ok && !Data.costCalc({ Q: 1, Y: 0.7, T: 5, P: 1, G: 1, f: 0.5, m: 0.5 }).ok);
+  ok('Mua nguyên con P0 = 80, thu sạch 50% → P = 160', Data.costCalc({ Q: 1, Y: 0.7, T: 1, P0: 80, R: 0.5, G: 0 }).P === 160);
+  ok('Món lấy giá bảng: ba chỉ 490.000/kg TP, gia công 85.000/kg NL; gà hết "chưa có giá"', Data.product('m_bachi').price === 490000 && Data.product('m_bachi').fee === 85000 && Data.product('m_ga_nguyen').price === 280000 && !Data.product('m_ga_nguyen').priceTBD);
+  Data.role = 'staff'; ok('Nhân viên không đổi được giá', /admin/.test(thr(() => Actions.setPrice('m_bachi', 1, 1)))); Data.role = 'admin';
+  Actions.setPrice('m_bachi', 495000, 90000); ok('Admin áp giá mới cho món', Data.product('m_bachi').price === 495000 && Data.product('m_bachi').fee === 90000);
 }
 console.log(R.join('\n')); console.log(`\n${R.length - f}/${R.length} PASS`); process.exit(f ? 1 : 0);

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '4.4.0';
+  const VERSION = '5.0.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -65,6 +65,9 @@
     (state.recipes || []).forEach(r => { if (r.coreTemp == null) { r.coreTemp = r.id === 'r_hrsa' ? 74 : 63; ch = true; } if (r.marinateMin == null) { const m = String(r.marinate || '').match(/(\d+)\s*(?:[–-]\s*\d+\s*)?(giờ|phút)/); r.marinateMin = m ? (m[2] === 'giờ' ? Number(m[1]) * 60 : Number(m[1])) : 0; ch = true; } });
     plan();
     if (applySpec(state)) ch = true;
+    if (applySop(state)) ch = true;
+    if (applyPrice(state)) ch = true;
+    (state.batches || []).forEach(b => { const f = b.flow; if (f && f.done && !f.done.dry && (f.done.oven || f.done.cook || f.done.cool || f.done.pack)) { f.done.dry = f.done.oven || f.done.marinate || nowLocal(); ch = true; } });
     // mã khách KH001, KH002… (theo thứ tự tạo)
     (state.customers || []).forEach(c => { if (!c.code) { c.code = 'KH' + String(nextSeq('KH')).padStart(3, '0'); ch = true; } });
     (state.batches || []).forEach(b => { if (!b.slot || !b.day) { b.day = dayOf(b.startAt); b.slot = slotFor(timeOf(b.startAt)); b.startAt = slotStart(b.day, b.slot); ch = true; } });
@@ -137,11 +140,140 @@
     return ch;
   }
 
+  /* ---------- Hồ sơ phần cắt (SOP ướp và xông khói nóng theo phần cắt) ----------
+     Tách khỏi công thức SM: SM = gia vị; hồ sơ = cách ướp, nhiệt khoang, giờ xông thử, nhiệt tâm, nghỉ, điểm đo, kết cấu.
+     Mọi khung giờ và nhiệt khoang là ĐIỂM BẮT ĐẦU CHẠY THỬ cho tủ DIY 20–30 kg, chưa phải chế độ đã xác nhận.
+     time: null = "Chờ xác lập bằng mẻ thử" — app không tự mượn giờ của phần cắt khác. */
+  const H = 60;
+  const P74_WHOLE = ['Phần dày nhất của ức', 'Phần trong đùi', 'Phần trong cánh'];
+  const CUT_GROUPS = { giacam: 'Gà và vịt', thit: 'Heo nhà, bê, bò và dê', ca: 'Cá có vây' };
+  const SAFE = { giacam: { core: 74, rest: 0 }, thit: { core: 63, rest: 3 }, ca: { core: 63, rest: 0 } };
+  const C = (id, group, species, name, sm, o) => ({ id, group, species, name, sm, coreMin: SAFE[group].core, restMin: SAFE[group].rest, status: o.time ? 'thu' : 'cho', ...o });
+  const CUTS = [
+    C('ga_nguyen', 'giacam', 'Gà', 'Gà nguyên con 1,2–1,8 kg', ['SM01', 'SM04'], { bone: true, guide: 'ga', range: '1,2–1,8 kg', mar: [4 * H, 8 * H], cab: [135, 149], time: [2 * H, 3.5 * H], probes: P74_WHOLE, rub: 'Lấy túi lòng nếu có, thấm khô. Xoa lớp mỏng dưới da ức và đùi nếu tách da dễ, xoa phần còn lại mặt ngoài và lớp mỏng trong khoang. Để khoang thoáng, không nhồi.', texture: '', place: 'Da ức hướng lên, chừa khoảng trống xung quanh.' }),
+    C('ga_bobuom', 'giacam', 'Gà', 'Gà bổ bướm', ['SM01', 'SM04'], { bone: true, mar: [4 * H, 8 * H], cab: [135, 149], time: [1.5 * H, 3 * H], probes: P74_WHOLE, rub: 'Trải phẳng, xoa hai mặt, phần dày xoa kỹ.', place: 'Đặt da hướng lên.' }),
+    C('ga_canhdui', 'giacam', 'Gà', 'Cánh hoặc đùi gà', ['SM02', 'SM04'], { bone: true, mar: [2 * H, 6 * H], cab: [130, 145], time: [1 * H, 2 * H], probes: ['Miếng dày nhất'], rub: 'Xoa đều các mặt, trải riêng từng miếng. SM02 quét mỏng phần sốt sạch gần cuối nếu cần.' }),
+    C('vit_uc', 'giacam', 'Vịt', 'Ức vịt có da', ['SM05', 'SM02'], { bone: false, mar: [2 * H, 4 * H], cab: [125, 140], time: [45, 90], probes: ['Tâm ức'], rub: 'Xoa mặt thịt, mặt da quét rất mỏng. Nếu khía, chỉ khía da/mỡ.', place: 'Da hướng lên.' }),
+    C('vit_dui', 'giacam', 'Vịt', 'Đùi vịt', ['SM03', 'SM05'], { bone: true, mar: [4 * H, 8 * H], cab: [130, 145], time: [1.5 * H, 3 * H], probes: ['Phần thịt sát khớp (tránh chạm xương)'], rub: 'Xoa kỹ mặt thịt lộ và quanh khớp, để da ráo.' }),
+    C('vit_nguyen', 'giacam', 'Vịt', 'Vịt nguyên con', ['SM05'], { bone: true, mar: [4 * H, 8 * H], cab: [135, 149], time: [2.5 * H, 4 * H], probes: P74_WHOLE, rub: 'Xoa ngoài và lớp mỏng trong khoang, để khoang thoáng, có khay hứng mỡ.' }),
+    C('heo_bachi', 'thit', 'Heo nhà', 'Ba chỉ heo dày 3–5 cm', ['SM02', 'SM01'], { bone: false, range: 'dày 3–5 cm', mar: [6 * H, 10 * H], cab: [115, 125], time: [2.5 * H, 4 * H], probes: ['Tâm miếng dày nhất'], rub: 'Xoa cả hai mặt và mép, mặt da nếu có quét mỏng.', texture: 'Thử 75–82°C cho dạng xắt lát' }),
+    C('heo_suon', 'thit', 'Heo nhà', 'Sườn heo nguyên dải', ['SM03'], { bone: true, mar: [4 * H, 8 * H], cab: [110, 125], time: [3 * H, 5 * H], probes: ['Thịt giữa hai xương'], rub: 'Tỉa màng mặt xương nếu cần, xoa mỏng đều hai mặt và mép.', texture: 'Khoảng 88°C bắt đầu xiên thử giữa xương' }),
+    C('heo_nacvai', 'thit', 'Heo nhà', 'Nạc vai heo 0,8–1,2 kg', ['SM01', 'SM06'], { bone: false, range: '0,8–1,2 kg', mar: [6 * H, 12 * H], cab: [115, 125], time: [3 * H, 5 * H], probes: ['Tâm khối dày nhất'], rub: 'Chia khối đều, xoa quanh các mặt và nếp tự nhiên.', texture: 'Thử 72–80°C để xắt lát. Dạng xé kiểm từ 92°C và cần thêm giờ' }),
+    C('heo_changio', 'thit', 'Heo nhà', 'Chân giò heo nguyên khúc', ['SM06'], { bone: true, mar: [8 * H, 12 * H], cab: [120, 135], time: [4 * H, 7 * H], probes: ['Thịt dày nhất, tránh xương'], rub: 'Cân có xương, xoa quanh hai đầu cắt, nếp da và mặt thịt lộ. Phiếu riêng cho chân giò rút xương.', texture: 'Kiểm da/gân trong khoảng 88–95°C. Có thể kết thúc bằng nấu đậy kín khi đã đủ khói' }),
+    C('be_than', 'thit', 'Bê', 'Thăn bê', ['SM01', 'SM05'], { bone: false, mar: [2 * H, 4 * H], cab: [110, 120], time: [45, 2 * H], probes: ['Tâm miếng'], rub: 'Tỉa màng cứng, xoa lớp mỏng quanh miếng, kiểm sớm.', texture: '63°C và nghỉ 3 phút cho nguyên miếng' }),
+    C('be_bap_khoanh', 'thit', 'Bê', 'Bắp chân bê có xương, khoanh dày 4–6 cm', ['SM06'], { bone: true, range: 'khoanh 4–6 cm', mar: [6 * H, 10 * H], cab: [120, 135], time: [3 * H, 6 * H], probes: ['Thịt dày giữa khoanh, tránh xương'], rub: 'Tách hồ sơ khỏi đùi bê. Cân nguyên khoanh, xoa cả hai mặt cắt và vòng mép. Xếp không chồng, giữ mặt cắt thoáng.', texture: 'Kiểm mềm từ 88–95°C. Nếu đủ khói mà gân còn dai, chuyển nấu đậy kín và kiểm tiếp' }),
+    C('be_dui_rut', 'thit', 'Bê', 'Đùi bê rút xương (khối đã chia)', ['SM01', 'SM04'], { bone: false, mar: [6 * H, 12 * H], cab: [115, 130], time: [2.5 * H, 5 * H], probes: ['Tâm khối dày nhất'], rub: 'Mở các nếp, xoa mỏng cả mặt trong và ngoài. Ưu tiên chia khối đều khi thử tủ.', texture: '63°C và nghỉ 3 phút cho dạng cắt lát' }),
+    C('be_chan_nguyen', 'thit', 'Bê', 'Chân bê nguyên xương (nguyên khối)', ['SM01', 'SM04', 'SM06'], { bone: true, guide: 'chan_be', mar: [6 * H, 12 * H], cab: [120, 130], time: null, probes: ['Phần cơ dày nhất của đùi', 'Vùng thịt dày sát khớp'], rub: 'Thấm khô, xoa một lớp mỏng đều trên mặt cắt lộ thịt, mặt trong chân và quanh bắp. Xoa dọc các nếp tự nhiên nếu mở được. Giữ nguyên hình chân, không đâm lỗ sâu hay bơm nước ướp.', texture: 'Mềm gân: tiếp tục nấu và kiểm độ mềm theo hồ sơ', place: 'Giá vững, chừa khoảng trống hai đầu và dưới chân.' }),
+    C('be_dui_da', 'thit', 'Bê', 'Đùi bê nguyên da, nguyên xương', ['SM01', 'SM06'], { bone: true, skin: true, guide: 'chan_be', mar: [6 * H, 12 * H], cab: [120, 130], time: null, probes: ['Phần cơ dày nhất của đùi', 'Vùng cơ dày gần khớp hoặc bắp'], rub: 'Xoa gia vị lên mặt cắt, mặt thịt lộ và nếp tự nhiên. Mép da đã hở thì đưa lớp mỏng vào ngay mép. Giữ mặt da nguyên, áo mỏng trên da, gạt bã sả, hành, tỏi dày trước khi xông.', texture: 'Sau khi đạt ngưỡng chín, kiểm riêng độ mềm của da và gân. Đậy kín khi muốn da mềm, nhiệt khô khi muốn da ráo', place: 'Thử một đùi mỗi lượt. Vỉ chắc, da hướng lên, khay hứng mỡ.' }),
+    C('be_suon_vai', 'thit', 'Bê', 'Sườn bê hoặc vai bê', ['SM04'], { bone: true, mar: [4 * H, 8 * H], cab: [115, 130], time: [2.5 * H, 5 * H], probes: ['Thịt giữa xương hoặc nếp vai'], rub: 'Xoa hai mặt, chú ý phần thịt giữa xương hoặc nếp vai.', texture: 'Sườn thăn 63°C + nghỉ 3 phút. Vai hoặc phần nhiều gân kiểm mềm từ khoảng 85°C' }),
+    C('bo_than', 'thit', 'Bò', 'Thăn bò dày 4–6 cm', ['SM01', 'SM03'], { bone: false, range: 'dày 4–6 cm', mar: [3 * H, 6 * H], cab: [110, 120], time: [1 * H, 2.5 * H], probes: ['Tâm miếng'], rub: 'Xoa mỏng, kiểm sớm ở tâm miếng.', texture: '63°C và nghỉ 3 phút' }),
+    C('bo_nam', 'thit', 'Bò', 'Nạm/ức bò 1–2 kg', ['SM03', 'SM06'], { bone: false, range: '1–2 kg', mar: [6 * H, 12 * H], cab: [110, 125], time: [5 * H, 9 * H], probes: ['Tâm phần nạc dày', 'Điểm dày thứ hai'], rub: 'Tỉa mỡ dư, xoa các mặt, kiểm tâm phần nạc dày.', texture: 'Kiểm độ mềm khoảng 90–96°C ở nhiều điểm' }),
+    C('bo_suon', 'thit', 'Bò', 'Sườn bò dày', ['SM06'], { bone: true, mar: [6 * H, 12 * H], cab: [110, 125], time: [5 * H, 8 * H], probes: ['Thịt giữa xương'], rub: 'Xoa hai mặt và cạnh, giữ đầu dò giữa xương.', texture: 'Kiểm từ khoảng 90°C, có thể lên 96°C tùy kết cấu' }),
+    C('de_dui_rut', 'thit', 'Dê', 'Đùi dê rút xương', ['SM04'], { bone: false, mar: [4 * H, 8 * H], cab: [110, 125], time: [2 * H, 4 * H], probes: ['Tâm khối dày nhất'], rub: 'Tỉa màng cứng và mỡ dư, mở theo nếp cơ, xoa mỏng mặt trong/ngoài. Chia khối đều, thái ngang thớ khi phục vụ.', texture: '63°C và nghỉ 3 phút cho dạng xắt lát' }),
+    C('de_suon', 'thit', 'Dê', 'Sườn dê', ['SM03', 'SM04'], { bone: true, mar: [3 * H, 6 * H], cab: [110, 125], time: [1.5 * H, 3 * H], probes: ['Phần thịt dày nhất'], rub: 'Xoa hai mặt, giảm hệ số vị khi sườn mỏng.', texture: '63°C và nghỉ 3 phút, kiểm sớm do thịt mỏng', levelHint: 0.9 }),
+    C('de_vai', 'thit', 'Dê', 'Vai dê hoặc bắp chân dê nhiều gân', ['SM06'], { bone: true, mar: [6 * H, 10 * H], cab: [115, 130], time: [3 * H, 6 * H], probes: ['Tâm khối, tránh xương'], rub: 'Xoa quanh khối và các mặt cắt, cân và ghi có xương/không xương. Dùng hồ sơ riêng với đùi.', texture: 'Kiểm mềm từ khoảng 88°C. Nấu đậy kín để hoàn thiện nếu đã đủ khói' }),
+    C('de_chan_nguyen', 'thit', 'Dê', 'Chân dê nguyên xương (nguyên khối)', ['SM04', 'SM06'], { bone: true, guide: 'chan_de', mar: [6 * H, 10 * H], cab: [120, 130], time: null, probes: ['Phần dày nhất ở đùi', 'Vùng cơ dày gần khớp'], rub: 'Tỉa màng cứng và mỡ dư. Thấm ráo, xoa lớp mỏng vào mặt trong đùi, mặt cắt lộ thịt và quanh bắp. Gạt bã gia vị trước khi xông để lớp ngoài bớt cháy.', texture: 'Muốn mềm gân thì theo dõi thêm kết cấu', place: 'Chừa khoảng trống quanh chân.' }),
+    C('de_dui_da', 'thit', 'Dê', 'Đùi dê nguyên da, nguyên xương', ['SM04', 'SM06'], { bone: true, skin: true, guide: 'chan_de', mar: [6 * H, 10 * H], cab: [120, 130], time: null, probes: ['Phần cơ dày nhất của đùi', 'Vùng cơ dày gần khớp hoặc bắp'], rub: 'Xoa gia vị lên mặt cắt, mặt thịt lộ và nếp tự nhiên; áo mỏng trên da, giữ mặt da nguyên, gạt bã gia vị dày trước khi xông.', texture: 'Sau khi đạt ngưỡng chín, kiểm riêng độ mềm của da và gân', place: 'Thử một đùi mỗi lượt. Vỉ chắc, da hướng lên, khay hứng mỡ.' }),
+    C('ca_loc_phile', 'ca', 'Cá', 'Cá lóc phi lê', ['SM04'], { bone: false, mar: [20, 45], cab: [110, 120], time: [30, 90], probes: ['Phần dày nhất'], rub: 'Kiểm xương, thấm ráo, áo lớp mỏng ở mặt thịt. Thử 80% định lượng nếu phi lê mỏng.', levelHint: 0.8 }),
+    C('ca_chem_phile', 'ca', 'Cá', 'Cá chẽm phi lê', ['SM05'], { bone: false, mar: [20, 45], cab: [110, 120], time: [30, 90], probes: ['Phần dày nhất'], rub: 'Bào quýt sát lúc pha, xoa đều trên thịt, hạn chế gia vị bã dày.' }),
+    C('ca_nguyen', 'ca', 'Cá', 'Cá nguyên con đã làm sạch 0,5–1 kg', ['SM01', 'SM04'], { bone: true, range: '0,5–1 kg', mar: [30, 60], cab: [110, 125], time: [1 * H, 2 * H], probes: ['Thớ thịt dày sát lưng, tránh chạm xương'], rub: 'Xoa ngoài và lớp mỏng trong khoang bụng, để ráo rồi vào lò.' })
+  ];
+  const cut = (id) => CUTS.find(c => c.id === id) || null;
+  /** Sản phẩm (nguyên liệu chính) theo SOP — giá 0 = chưa đặt giá, nhập ở đơn. */
+  const SOP_PRODUCTS = [
+    ['m_ga_nguyen', 'Gà nguyên con', 'ga_nguyen'], ['m_ga_bobuom', 'Gà bổ bướm', 'ga_bobuom'], ['m_ga_canhdui', 'Cánh hoặc đùi gà', 'ga_canhdui'],
+    ['m_vit_uc', 'Ức vịt có da', 'vit_uc'], ['m_vit_dui', 'Đùi vịt', 'vit_dui'], ['m_vit_nguyen', 'Vịt nguyên con', 'vit_nguyen'],
+    ['m_heo_suon', 'Sườn heo nguyên dải', 'heo_suon'], ['m_heo_changio', 'Chân giò heo nguyên khúc', 'heo_changio'],
+    ['m_be_than', 'Thăn bê', 'be_than'], ['m_be_bap', 'Bắp chân bê khoanh có xương', 'be_bap_khoanh'], ['m_be_dui', 'Đùi bê rút xương', 'be_dui_rut'], ['m_be_chan', 'Chân bê nguyên xương', 'be_chan_nguyen'], ['m_be_dui_da', 'Đùi bê nguyên da, nguyên xương', 'be_dui_da'], ['m_be_suonvai', 'Sườn bê / vai bê', 'be_suon_vai'],
+    ['m_bo_than', 'Thăn bò', 'bo_than'], ['m_bo_suon', 'Sườn bò', 'bo_suon'],
+    ['m_de_dui', 'Đùi dê rút xương', 'de_dui_rut'], ['m_de_suon', 'Sườn dê', 'de_suon'], ['m_de_vai', 'Vai dê / bắp chân dê', 'de_vai'], ['m_de_chan', 'Chân dê nguyên xương', 'de_chan_nguyen'], ['m_de_dui_da', 'Đùi dê nguyên da, nguyên xương', 'de_dui_da'],
+    ['m_ca_nguyen', 'Cá nguyên con đã làm sạch', 'ca_nguyen']
+  ];
+  const OLD_CUT = { m_heoden: 'heo_nacvai', m_bachi: 'heo_bachi', m_vaimo: 'heo_nacvai', m_nambo: 'bo_nam', m_caloc: 'ca_loc_phile', m_cachem: 'ca_chem_phile' };
+  const SOP_V = 1;
+  /** Đưa dữ liệu lên SOP phần cắt (chạy một lần; đồng bộ cho máy khác). */
+  function applySop(st) {
+    if ((st.sopV || 0) >= SOP_V) return false;
+    const smId = (code) => 'r_' + code.toLowerCase();
+    (st.recipes || []).forEach(r => { if (/^SM0[1-6]$/.test(r.code)) r.kind = 'chung'; });
+    (st.products || []).forEach(p => { if (OLD_CUT[p.id] && !p.cutId) p.cutId = OLD_CUT[p.id]; if (p.id === 'm_heoden') { p.coreMin = 74; p.cutNote = 'Heo đen lai chưa phân loại rõ: giữ ngưỡng 74°C, tách hồ sơ xác nhận riêng trước khi áp dụng mức 63°C.'; } });
+    SOP_PRODUCTS.forEach(([id, name, cid]) => {
+      if ((st.products || []).some(p => p.id === id)) return;
+      const c = cut(cid); st.products.push({ id, name, kind: c.group === 'ca' ? 'ca' : 'thit', unit: 'kg', price: 0, fee: 0, priceTBD: true, recipeId: smId(c.sm[0]), cutId: cid, note: '' });
+    });
+    (st.products || []).forEach(p => { const c = p.cutId && cut(p.cutId); if (!c) return; c.sm.forEach(code => { const r = (st.recipes || []).find(x => x.id === smId(code)); if (r) { r.meats = r.meats || []; if (!r.meats.includes(p.id)) r.meats.push(p.id); } }); });
+    st.sopV = SOP_V; return true;
+  }
+  /* ---------- Bảng giá & phí gia công (dự toán 14/12/2026, mẻ 30–40 kg) ----------
+     Đơn vị nghìn đồng. P = giá mua phần sạch/kg NL, loss = hao %, sell = giá bán thử/kg TP,
+     fee = phí gia công/kg NL (khách mang), mar = giờ ướp, T = giờ máy/mẻ, G = gia vị/kg NL. */
+  const PRICE_ROWS = [
+    ['m_bachi', 'Ba chỉ heo đen', 220, 30, 490, 85, [8, 12], [4, 6], 18],
+    ['m_heoden', 'Nạc vai heo đen', 220, 26, 465, 85, [8, 12], [4, 6], 18],
+    ['m_vaimo', 'Thịt heo thường', 150, 26, 325, 75, [6, 10], [3, 5], 16],
+    ['m_heo_suon', 'Sườn heo có thịt', 160, 25, 355, 80, [6, 10], [4, 6], 17],
+    ['m_heo_changio', 'Chân giò heo còn xương', 115, 22, 265, 90, [12, 18], [5, 8], 18],
+    ['m_xuong_heo', 'Xương heo nấu nước dùng', 90, 15, 175, 55, [2, 4], [2, 4], 8],
+    ['m_bo_than', 'Bò thịt nguyên miếng', 220, 30, 495, 90, [8, 12], [4, 6], 20],
+    ['m_nambo', 'Nạm bò', 220, 38, 565, 100, [10, 16], [6, 10], 20],
+    ['m_bo_suon', 'Sườn bò nhiều thịt', 220, 30, 495, 95, [8, 14], [5, 8], 20],
+    ['m_xuong_bo', 'Xương bò nấu nước dùng', 80, 15, 165, 60, [2, 4], [3, 5], 8],
+    ['m_de_dui', 'Dê lọc xương', 220, 32, 510, 95, [8, 14], [4, 6], 22],
+    ['m_de_dui_da', 'Đùi dê nguyên da, xương', 220, 26, 485, 110, [12, 24], [6, 10], 23],
+    ['m_be_dui_da', 'Đùi bê nguyên da, xương', 220, 27, 495, 115, [12, 24], [7, 11], 23],
+    ['m_ga_nguyen', 'Gà nguyên con sạch', 120, 25, 280, 80, [6, 12], [3, 5], 17],
+    ['m_vit_nguyen', 'Vịt nguyên con sạch', 100, 32, 275, 90, [8, 14], [4, 6], 20],
+    ['m_ca_basa', 'Cá basa cắt khúc', 92, 22, 215, 65, [0.5, 1], [1.5, 3], 13],
+    ['m_caloc', 'Cá lóc phi lê', 160, 24, 335, 70, [0.5, 1], [1.5, 3], 15],
+    ['m_cachem', 'Cá chẽm phi lê', 210, 22, 425, 70, [0.5, 1], [1.5, 3], 15]
+  ].map(([pid, name, P, loss, sell, fee, mar, T, G]) => ({ pid, name, P, loss, sell, fee, mar, T, G, assumed: !/heo đen|Thịt heo thường|Bò thịt|Nạm|Sườn bò|Dê|dê|Gà/.test(name) }));
+  const PRICE_NEW = [['m_xuong_heo', 'Xương heo nấu nước dùng', 'thit'], ['m_xuong_bo', 'Xương bò nấu nước dùng', 'thit'], ['m_ca_basa', 'Cá basa cắt khúc', 'ca']];
+  const COST_DEF = { kw: 2, kwh: 3.5, labor: 40, baseH: 4, watch: 0.25, chips: 60, water: 30, depr: 50, pack: 8 };
+  const ceil5 = (x) => Math.ceil(x / 5 - 1e-9) * 5;
+  /** Công thức mục 6. Trả { ok, error } hoặc các số (nghìn đồng). */
+  function costCalc(i) {
+    const o = Object.assign({}, COST_DEF, i); const err = (m) => ({ ok: false, error: m });
+    const Q = Number(o.Q), Y = Number(o.Y), R = o.R == null ? 1 : Number(o.R), T = Number(o.T);
+    if (!(Q > 0)) return err('Số kg sạch trước ướp (Q) phải lớn hơn 0.');
+    if (!(Y > 0 && Y <= 1)) return err('Tỷ lệ thành phẩm Y phải trong khoảng (0, 1].');
+    if (!(R > 0 && R <= 1)) return err('Tỷ lệ thu sạch R phải trong khoảng (0, 1].');
+    if (!(T > 0)) return err('Giờ máy phải lớn hơn 0.');
+    const d = o.d == null ? 1 : Number(o.d), f = Number(o.f || 0), m = o.m == null ? 0 : Number(o.m), A = Number(o.A || 0);
+    if (!(d > 0 && d <= 1)) return err('Tỷ lệ bán được d phải trong khoảng (0, 1].');
+    if (f < 0 || m < 0 || f + m >= 1) return err('Phí kênh + biên mục tiêu phải nhỏ hơn 100%.');
+    const P = Number(o.P0 != null ? o.P0 / R : o.P); const G = Number(o.G);
+    const power = o.kw * T * o.kwh; const labor = o.labor * (o.baseH + o.watch * T);
+    const F = power + labor + o.chips + o.water + o.depr;
+    const C = G + F / Q + o.pack * Y; const V = (P + C) / Y; const out = Q * Y;
+    const sell = Number(o.sell || 0), fee = Number(o.fee || 0);
+    return { ok: true, Q, Y, T, P, G, power, labor, F, C, V, out, floor20: ceil5(V / 0.8),
+      profitSell: (sell - V) * out, profitPerKg: sell - V, margin: sell ? (sell - V) / sell : 0,
+      profitFee: (fee - C) * Q, feeSolo: Math.max(fee, ceil5(C / 0.75)),
+      target: (V + A / out) / (d * (1 - f - m)),
+      cost: { meat: P * Q, spice: G * Q, labor, power, chips: o.chips, water: o.water, depr: o.depr, pack: o.pack * out } };
+  }
+  const priceRow = (pid) => PRICE_ROWS.find(r => r.pid === pid) || null;
+  const PRICE_V = 1;
+  /** Áp bảng giá 14/12/2026 vào món (một lần). Giá lưu bằng đồng. */
+  function applyPrice(st) {
+    if ((st.priceV || 0) >= PRICE_V) return false;
+    PRICE_NEW.forEach(([id, name, kind]) => { if (!(st.products || []).some(p => p.id === id)) st.products.push({ id, name, kind, unit: 'kg', price: 0, fee: 0, recipeId: kind === 'ca' ? 'r_sm05' : 'r_sm01', note: '' }); });
+    (st.products || []).forEach(p => { const r = priceRow(p.id); if (!r) return; p.price = r.sell * 1000; p.fee = r.fee * 1000; p.priceTBD = false; p.cost = { P: r.P, loss: r.loss, G: r.G, T: r.T, mar: r.mar }; });
+    st.priceV = PRICE_V; return true;
+  }
+  const kindOk = (rc, p) => !rc || !rc.kind || rc.kind === 'chung' || !p || rc.kind === p.kind;
+  /** Giờ của một nhóm: ướp tối thiểu + xông tối đa theo hồ sơ phần cắt. null = chờ xác lập. */
+  function timingOf(p, rc) {
+    const c = p && p.cutId ? cut(p.cutId) : null;
+    if (c) return { cut: c, mar: c.mar[0], smoke: c.time ? c.time[1] : null, unknown: !c.time };
+    return { cut: null, mar: (rc && rc.marinateMin) || 0, smoke: Number(plan().finishMin), unknown: false };
+  }
+
   /* ---------- Ca làm: mỗi ngày 3 mẻ cố định ---------- */
   const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const dowOf = (d) => new Date(String(d).slice(0, 10) + 'T00:00:00Z').getUTCDay();
   const DEF_SLOTS = [{ key: 's1', name: 'Mẻ sáng', time: '06:00' }, { key: 's2', name: 'Mẻ trưa', time: '11:00' }, { key: 's3', name: 'Mẻ chiều', time: '16:00' }];
-  const DEF_PLAN = { capKg: 15, prepMin: 60, finishMin: 240, bufferMin: 30 };
+  const DEF_PLAN = { capKg: 15, prepMin: 60, finishMin: 240, coolMin: 120, bufferMin: 30 };
   function plan() {
     const st = state.settings = state.settings || {};
     if (!Array.isArray(st.slots) || st.slots.length !== 3) st.slots = DEF_SLOTS.map(x => ({ ...x }));
@@ -159,9 +291,12 @@
   const batchAt = (day, key) => liveBatches().find(b => b.status !== 'cancelled' && b.day === day && b.slot === key) || null;
   /** Mẻ còn nhận thêm món: chưa qua sơ chế, chưa xong, chưa huỷ. */
   const isOpen = (b) => !!b && !b.deleted && b.status !== 'done' && b.status !== 'cancelled' && flowIndex(b) < 2;
-  const readyAt = (startAt, marinateMin) => { const p = plan(); return addMinutes(startAt, Number(p.prepMin) + (marinateMin || 0) + Number(p.finishMin)); };
-  function batchMarinate(b) { return Math.max(0, ...breakdown(b).groups.map(g => (g.recipe && g.recipe.marinateMin) || 0)); }
-  const batchReady = (b) => readyAt(b.startAt, batchMarinate(b));
+  /** Giờ xong = bắt đầu + sơ chế + ướp tối thiểu + xông (tối đa theo hồ sơ) + nguội/QC/đóng gói. null khi giờ xông chờ xác lập. */
+  const readyAt = (startAt, mar, smoke) => { if (smoke == null) return null; const p = plan(); return addMinutes(startAt, Number(p.prepMin) + (mar || 0) + smoke + Number(p.coolMin)); };
+  function timingMax(list) { let mar = 0, smoke = 0, unknown = false; list.forEach(t => { mar = Math.max(mar, t.mar || 0); if (t.smoke == null) unknown = true; else smoke = Math.max(smoke, t.smoke); }); return { mar, smoke: unknown ? null : smoke, unknown }; }
+  function batchTiming(b) { return timingMax(breakdown(b).groups.map(g => timingOf(g.product, g.recipe))); }
+  function batchMarinate(b) { return batchTiming(b).mar; }
+  const batchReady = (b) => { const t = batchTiming(b); return readyAt(b.startAt, t.mar, t.smoke); };
   function batchKg(b, exceptOrderId) { return batchLines(b).filter(l => !exceptOrderId || l.orderId !== exceptOrderId).reduce((a, l) => a + (lineRawKg(l, b) || 0), 0); }
   /**
    * Gợi ý mẻ cho một đơn: mẻ MUỘN NHẤT vẫn xong trước giờ giao (trừ khoảng đệm), sau giờ nhận nguyên liệu khách,
@@ -171,7 +306,7 @@
     const p = plan(); const now = nowLocal();
     const bl = (d.lines || []).filter(l => needsBatch(product(l.productId)));
     if (!bl.length) return null;
-    const mm = Math.max(0, ...bl.map(l => { const rc = lineRecipe(l); return (rc && rc.marinateMin) || 0; }));
+    const tNew = timingMax(bl.map(l => timingOf(product(l.productId), lineRecipe(l)))); const mm = tNew.mar;
     const kgNew = bl.reduce((a, l) => a + (lineRawKg(l) || 0), 0);
     const from = d.receiveAt && bl.some(l => l.owner === 'CUSTOMER') && d.receiveAt > now ? d.receiveAt : now;
     const cands = [];
@@ -183,51 +318,56 @@
         // mẻ đã tới giờ nhưng chưa bắt đầu sơ chế vẫn nhận thêm trong 90 phút
         if (start < from && !(from === now && b && flowIndex(b) === 0 && start >= addMinutes(now, -90))) return;
         const load = b ? batchKg(b, d.orderId) : 0;
-        const ready = readyAt(start, Math.max(mm, b ? batchMarinate(b) : 0));
+        const tAll = b ? timingMax([tNew, batchTiming(b)]) : tNew; const ready = readyAt(start, tAll.mar, tAll.smoke);
         const keys = new Set(bl.map(l => l.productId + '|' + ((lineRecipe(l) || {}).id || '')));
         const mates = b ? [...new Set(batchLines(b).filter(x => !x.extra && x.orderId !== d.orderId && keys.has(x.productId + '|' + ((lineRecipe(x, b) || {}).id || ''))).map(x => x.orderId))] : [];
-        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, mates, full: load + kgNew > Number(p.capKg) + 1e-9, fits: !d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin)) });
+        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, mates, full: load + kgNew > Number(p.capKg) + 1e-9, unknown: ready == null, fits: ready != null && (!d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin))) });
       });
     }
     if (!cands.length) return null;
     let pick, why;
-    if (d.dueAt) {
+    if (tNew.unknown) { pick = cands.find(c => !c.full) || cands[0]; why = 'unknown'; }
+    else if (d.dueAt) {
       const fit = cands.filter(c => c.fits); const room = fit.filter(c => !c.full);
       // Tự gom: ưu tiên mẻ kịp giờ đã có khách cùng nguyên liệu + cùng vị (trùng ngày, ca, nguyên liệu, vị)
       const grouped = room.filter(c => c.mates.length);
       if (grouped.length) { pick = grouped[grouped.length - 1]; why = 'ok'; }
       else if (room.length) { pick = room[room.length - 1]; why = 'ok'; } else if (fit.length) { pick = fit.reduce((a, c) => c.load < a.load ? c : a); why = 'full'; } else { pick = cands[0]; why = 'late'; }
     } else { pick = cands.find(c => !c.full) || cands[0]; why = pick.full ? 'full' : 'ok'; }
-    return { ...pick, why, marinateMin: mm, cands };
+    return { ...pick, why, marinateMin: mm, unknownTime: tNew.unknown, cands };
   }
   const KIND = { thit: 'Thịt', ca: 'Cá', khac: 'Món kèm' };
 
   /* ---------- Quy trình làm mẻ (8 bước, xác nhận tuần tự) ---------- */
+  /* Phiếu mẻ theo SOP: Nhận → Sơ chế → Cân gia vị → Ướp mát → Làm ráo → Xông/nấu → Đo chín/nghỉ → Làm nguội → QC/đóng gói.
+     Mỗi bước ghi giờ thật và người thực hiện. QC là người duyệt độc lập (khác người đo chín và người làm nguội). */
   const FLOW = [
-    { key: 'check', title: 'Chốt mẻ: đủ hàng từng khách', short: 'Chốt mẻ', why: 'Đối chiếu từng khách theo mã: đúng nguyên liệu, đúng vị, đủ kg. Đủ hết thì xác nhận đủ mẻ và bắt đầu làm.', roster: true,
-      checks: ['Thịt, cá còn lạnh 0–4°C, không mùi lạ, bao gói nguyên vẹn', 'Bàn, dao, thớt, khay đã rửa sạch; khu cá để riêng'],
-      notes: ['Nguyên liệu ấm, có mùi hoặc nhớt: để riêng, báo người nhà quyết định, không đưa vào mẻ.', 'Đồ đông lạnh: rã đông trong tủ mát từ hôm trước, không rã ngoài nhiệt độ phòng.'] },
-    { key: 'prep', title: 'Sơ chế', short: 'Sơ chế', why: 'Tỉa sạch, để ráo và cân lại để app tính gia vị theo số kg thật.', input: 'prepKg',
-      checks: ['Rửa tay bằng xà phòng, đeo găng tay sạch', 'Tỉa gân, mỡ dư, mô cứng; cắt miếng đều độ dày', 'Cá: phi lê ở khu riêng, kiểm và nhổ hết xương', 'Không rửa thịt dưới vòi nước mạnh (tránh văng bẩn); dùng khăn giấy thấm', 'Để ráo, cân lại phần đã tỉa và nhập số kg bên dưới'],
-      notes: ['Số kg sau sơ chế nhập vào là căn cứ để cân gia vị ở bước sau.', 'Phần tỉa của khách gia công: gói riêng trả khách nếu đã hẹn.'] },
-    { key: 'weigh', title: 'Cân gia vị', short: 'Cân gia vị', why: 'Cân đúng định lượng theo công thức cho từng món. Đánh dấu từng dòng khi đã cân xong.', input: 'spices',
-      checks: [],
-      notes: ['Cân từng món ra tô riêng, ghi tên món lên tô.', 'Gia vị nhẹ (tiêu, ớt, nghệ) dùng cân tiểu ly chia 0,1 g.', 'Món nào chưa có công thức thì không qua được bước này — tạo công thức trước.'] },
-    { key: 'marinate', title: 'Ướp', short: 'Ướp', why: 'Ướp đúng cách và đủ giờ trong tủ mát để thịt thấm vị mà vẫn an toàn.', input: 'marinate',
-      checks: ['Hoà tan đường và muối vào nước mắm', 'Trộn sả, tỏi, hành, gừng, tiêu, ớt, nghệ; cuối cùng cho dầu', 'Cho thịt cá vào, trộn đều, xoa kỹ từng miếng', 'Đậy kín hoặc cho vào túi; dán tên mẻ, tên khách, giờ bắt đầu ướp', 'Cất ngay vào tủ mát 0–4°C'],
-      notes: ['Bấm xác nhận ngay khi cất tủ — app ghi giờ bắt đầu ướp và báo giờ sớm nhất được nướng cho từng món.', 'Không ướp ở nhiệt độ phòng.'] },
-    { key: 'oven', title: 'Chuẩn bị lò', short: 'Chuẩn bị lò', why: 'Lò đủ nóng, khay thoáng thì chín đều, khói đẹp, không đắng.',
-      checks: ['Gạt bớt sả, tỏi bám trên mặt thịt (dễ cháy, gây đắng)', 'Đổ bỏ nước ướp đã tiếp xúc thịt sống, không dùng lại', 'Làm nóng lò / khoang xông khoảng 107–149°C', 'Cân dăm gỗ sồi cho mẻ xông (bỏ qua nếu chỉ nướng)', 'Xếp khay thoáng, miếng không chồng lên nhau', 'Đầu đo nhiệt sạch và hoạt động bình thường'],
-      notes: ['Nếu chưa đủ giờ ướp tối thiểu, app sẽ hỏi lại trước khi cho qua bước.'] },
-    { key: 'cook', title: 'Nướng / xông & đo nhiệt tâm', short: 'Nướng / xông', why: 'Đo nhiệt ở tâm miếng dày nhất là cách duy nhất biết chắc thịt đã chín an toàn.', input: 'core',
-      checks: ['Ghi nhớ giờ cho vào lò, theo dõi màu và khói', 'Đảo / xoay khay nếu lò nóng không đều', 'Đo ở phần dày nhất của miếng to nhất, không chạm xương', 'Lấy ra nghỉ 3 phút rồi đo lại cho chắc', 'Nhập nhiệt tâm đo được của từng món bên dưới'],
-      notes: ['Heo rừng / heo lai: tâm ≥ 74°C. Heo nhà, bò, dê, gà, cá: tâm ≥ 63°C (mức tối thiểu ghi trong từng công thức).', 'Chưa đạt thì nướng tiếp rồi đo lại — app không cho qua bước khi nhiệt chưa đủ.'] },
-    { key: 'cool', title: 'Làm nguội', short: 'Làm nguội', why: 'Làm nguội nhanh để vi khuẩn không kịp phát triển.',
-      checks: ['Chia ra khay nông, không đậy kín khi còn nóng', 'Trong 2 giờ kể từ lúc ra lò: phải xuống dưới 21°C', 'Trong 6 giờ kể từ lúc ra lò: phải xuống dưới 5°C', 'Đã nguội thì cất ngay tủ mát 0–4°C'],
-      notes: ['Mẻ lớn: chia nhỏ, dùng quạt hoặc khay đặt trên đá để nguội nhanh.', 'Quá giờ mà chưa nguội đủ: để riêng, cả nhà cùng quyết định có bán hay không.'] },
-    { key: 'pack', title: 'Đóng gói & chia đơn', short: 'Đóng gói', why: 'Chia đúng phần cho từng khách, dán nhãn rõ ràng, giữ lạnh chờ giao.', input: 'pack',
-      checks: ['Dán nhãn: tên khách, tên món, ngày làm, "Bảo quản lạnh 0–4°C"', 'Món có nước mắm: ghi "có cá" cho người dị ứng', 'Cất tủ mát chờ giao'],
-      notes: ['Đánh dấu từng phần đã cân, đóng gói ở danh sách bên dưới.', 'Xác nhận bước này là mẻ hoàn thành, các đơn chuyển sang "Xong · chờ giao".'] }
+    { key: 'check', title: 'Nhận & chốt mẻ', short: 'Nhận', why: 'Đối chiếu từng khách theo mã: đúng nguyên liệu, đúng vị, đủ kg. Ghi chủ nguyên liệu, nguồn, mã lô, đông/mát.', roster: true,
+      checks: ['Thịt, cá còn lạnh 0–4°C, không mùi lạ, bao gói nguyên vẹn', 'Đồ đông: rã trong tủ mát, không rã ngoài nhiệt độ phòng', 'Tách dụng cụ sống và chín; khu cá để riêng'],
+      notes: ['Nguyên liệu ấm, có mùi hoặc nhớt: để riêng, không đưa vào mẻ.', 'Heo rừng / heo đen lai chưa phân loại rõ: dùng hồ sơ xác nhận riêng.'] },
+    { key: 'prep', title: 'Sơ chế', short: 'Sơ chế', why: 'Tỉa, thấm khô và cân lại. Phần có xương ghi rõ cơ sở cân và giữ cùng cơ sở giữa các lần thử.', input: 'prepKg',
+      checks: ['Rửa tay, đeo găng sạch', 'Tỉa màng cứng, mỡ dư; chia khối đều độ dày', 'Lau khô bề mặt. Không rửa gà sống dưới vòi', 'Cá: kiểm và nhổ hết xương, thấm ráo'],
+      notes: ['Số kg sau sơ chế là căn cứ cân gia vị.', 'Phần tỉa của khách gia công: gói riêng trả khách nếu đã hẹn.'] },
+    { key: 'weigh', title: 'Cân gia vị', short: 'Cân gia vị', why: 'Gram từng gia vị = kg đã sơ chế × g/kg × hệ số vị. Định lượng được chốt theo phiên bản trên mẻ này.', input: 'spices',
+      checks: ['Hoà muối, đường, mật ong (nếu có) vào nước mắm; trộn gia vị thơm rồi thêm dầu', 'Nếu cần quét sốt: tách phần sốt sạch TRƯỚC khi phần còn lại chạm thịt sống'],
+      notes: ['Gia vị dưới 1 g dùng cân đủ độ chia.', 'Dịch ướp sống không dùng để quét lên đồ chín.'] },
+    { key: 'marinate', title: 'Ướp mát 0–4°C', short: 'Ướp mát', why: 'Xoa theo quy cách từng phần cắt, đựng hộp có nắp, ghi giờ, giữ tủ mát 0–4°C.', input: 'marinate',
+      checks: ['Xoa đúng quy cách phần cắt (xem hồ sơ bên dưới)', 'Đựng hộp có nắp, dán tên khách + mã vị + giờ ướp', 'Cất tủ mát 0–4°C; trở mặt nhanh nếu cần rồi cất lại'],
+      notes: ['Bấm xác nhận ngay khi cất tủ — app ghi giờ bắt đầu ướp và giờ sớm nhất được vào lò theo hồ sơ phần cắt.'] },
+    { key: 'dry', title: 'Làm ráo', short: 'Làm ráo', why: 'Làm ráo trong tủ mát để khói bám đều, lớp ngoài không cháy đắng.',
+      checks: ['Gạt sả, tỏi, hành bám dày; thấm dịch đọng', 'Làm ráo trong tủ mát (không để ngoài)', 'Gà/vịt: để da ráo trước khi vào lò'], notes: [] },
+    { key: 'oven', title: 'Xông / nấu', short: 'Xông / nấu', why: 'Làm nóng trước, đo nhiệt khoang ngang vỉ, xếp một lớp, kiểm soát mỡ nhỏ xuống nguồn nhiệt.', input: 'oven',
+      checks: ['Làm nóng lò, đo nhiệt khoang ngang vỉ', 'Xếp một lớp, để hở quanh miếng, kích cỡ tương đồng mỗi lượt', 'Khay hứng mỡ, mỡ không nhỏ thẳng xuống nguồn nhiệt'],
+      notes: ['Khi khói đã đủ mà tâm còn thấp: ngừng cấp dăm và nấu tiếp.', 'Bộ đếm giờ chỉ để nhắc đo — chín hay chưa do nhiệt tâm quyết định.'] },
+    { key: 'cook', title: 'Đo chín / nghỉ', short: 'Đo chín', why: 'Đo phần dày nhất, tránh chạm xương hoặc túi mỡ. Đủ mọi điểm bắt buộc, đủ thời gian nghỉ mới qua.', input: 'probes',
+      checks: ['Đo miếng dày nhất và vị trí nguội nhất trong tải', 'Hết giờ dự kiến mà chưa đạt: nấu tiếp và đo lại'],
+      notes: ['Ngưỡng an toàn: heo, bê, bò, dê nguyên miếng 63°C + nghỉ 3 phút · gà, vịt 74°C · cá có vây 63°C.', 'Nhiệt cao hơn trong "mục tiêu kết cấu" chỉ để thử độ mềm, không thay ngưỡng an toàn.'] },
+    { key: 'cool', title: 'Làm nguội', short: 'Làm nguội', why: 'Mốc FDA Food Code: 57°C xuống 21°C trong 2 giờ, tiếp tục xuống ≤5°C trong tổng 6 giờ từ mốc 57°C.', input: 'cool',
+      checks: ['Chuyển sang khu chín, chia phần / khay nông', 'Ghi nhiệt và thời điểm theo từng mốc bên dưới'],
+      notes: ['Thiếu số đo hoặc vượt giới hạn: mẻ bị giữ để QC xử lý.', 'Không hút chân không cá, không tự đặt hạn dùng từ thời gian xông.'] },
+    { key: 'pack', title: 'QC / đóng gói', short: 'QC', why: 'QC là người duyệt độc lập trước khi mở xuất: xem lại nhiệt tâm, thời gian nghỉ, log làm nguội rồi mới đóng gói.', input: 'pack',
+      checks: ['QC đã xem lại nhiệt tâm từng điểm và thời gian nghỉ', 'QC đã xem log làm nguội', 'Dán nhãn: tên khách, món, mã vị, ngày làm, "Bảo quản lạnh 0–4°C", "có nước mắm (cá)"', 'Cất tủ mát chờ giao'],
+      notes: ['Xác nhận bước này là mẻ hoàn thành, các đơn chuyển sang "Xong · chờ giao".'] }
   ];
   const needsBatch = (p) => p && (p.kind === 'thit' || p.kind === 'ca');
   const live = (rc) => rc && !rc.deleted ? rc : null;
@@ -290,7 +430,29 @@
     return { product: p, recipe: rc, raw, prepped, finished: prepped * cook, level, spices, total, cost: Math.round(cost), coreTemp: rc.coreTemp || 63, marinate: rc.marinate, marinateMin: rc.marinateMin || 0 };
   }
   function lineCalc(l) { return calcRecipe(l.recipeId, l.gram / 1000, l.owner === 'CUSTOMER' ? 'raw' : 'finished', product(l.productId)); }
-  function ensureFlow(b) { if (!b.flow) b.flow = { done: {}, checks: {}, prepKg: {}, core: {}, marinateAt: null }; return b.flow; }
+  function ensureFlow(b) {
+    if (!b.flow) b.flow = { done: {}, checks: {}, prepKg: {}, core: {}, marinateAt: null };
+    const f = b.flow; ['by', 'probe', 'rest', 'level', 'basis', 'thick', 'oven', 'cool'].forEach(k => { if (!f[k] || typeof f[k] !== 'object') f[k] = {}; });
+    return f;
+  }
+  const minsBetween = (a, c) => Math.round((new Date(c) - new Date(a)) / 60000);
+  /** Kiểm log làm nguội: 57→21°C ≤ 120 phút; 57→≤5°C ≤ 360 phút. */
+  function coolCheck(f) {
+    const c = f.cool || {}; const miss = ['t57', 't21', 't5'].filter(k => !validDT(c[k] || ''));
+    if (miss.length) return { ok: false, missing: miss };
+    const a = minsBetween(c.t57, c.t21), z = minsBetween(c.t57, c.t5);
+    if (a < 0 || z < a) return { ok: false, order: true };
+    return { ok: a <= 120 && z <= 360, a, z, over: a > 120 ? '57→21°C mất ' + fmtMin(a) + ' (giới hạn 2 giờ)' : z > 360 ? '57→5°C mất ' + fmtMin(z) + ' (giới hạn 6 giờ)' : '' };
+  }
+  /** Điểm đo chưa đạt / còn thiếu của bước Đo chín. */
+  function probeCheck(b) {
+    const f = ensureFlow(b); const bd = breakdown(b); const missing = [], low = [], rest = [];
+    bd.groups.forEach(g => {
+      g.probes.forEach((pt, i) => { const v = f.probe[g.key + '|' + i]; if (v == null || isNaN(v)) missing.push(g.label + ' · ' + pt); else if (v < g.coreTemp) low.push(g.label + ' · ' + pt + ': ' + v + '°C (cần ≥ ' + g.coreTemp + '°C)'); });
+      if (g.restMin > 0) { const r = f.rest[g.key]; if (!(r >= g.restMin)) rest.push(g.label + ' (nghỉ ≥ ' + g.restMin + ' phút)'); }
+    });
+    return { missing, low, rest };
+  }
   function flowIndex(b) { const f = ensureFlow(b); let i = 0; while (i < FLOW.length && f.done[FLOW[i].key]) i++; return i; }
   const locked = (b) => flowIndex(b) >= 2; // đã xác nhận sơ chế
   /** Các dòng (đơn + làm thêm) thuộc mẻ. */
@@ -325,8 +487,14 @@
       g.prepActual = act > 0 ? act : null;
       g.prepped = g.prepActual || g.prepEst;
       g.finished = g.prepped * (g.recipe.cook || 1);
-      g.coreTemp = g.recipe.coreTemp || 63; g.marinateMin = g.recipe.marinateMin || 0;
-      g.spices = (g.recipe.lines || []).map(rl => { const ing = ingredient(rl.ingredientId); const need = g.prepped * rl.perKg; return { ingredientId: rl.ingredientId, name: ing ? ing.name : '(nguyên liệu đã xoá)', unit: ing ? ing.unit : 'g', perKg: rl.perKg, need }; }).filter(s => s.perKg > 0);
+      const tm = timingOf(g.product, g.recipe); const c = tm.cut;
+      g.cut = c; g.marinateMin = tm.mar; g.smokeMax = tm.smoke; g.timeUnknown = tm.unknown;
+      g.coreTemp = Math.max(c ? c.coreMin : (g.recipe.coreTemp || 63), g.product.coreMin || 0);
+      g.restMin = c ? c.restMin : (g.product.kind === 'thit' ? 3 : 0);
+      g.probes = c ? c.probes : ['Tâm miếng dày nhất'];
+      g.cab = c ? c.cab : null; g.time = c ? c.time : null; g.texture = c ? (c.texture || '') : '';
+      g.level = (b.flow && b.flow.level && b.flow.level[g.key]) || 1;
+      g.spices = (g.recipe.lines || []).map(rl => { const ing = ingredient(rl.ingredientId); const need = g.prepped * rl.perKg * g.level; return { ingredientId: rl.ingredientId, name: ing ? ing.name : '(nguyên liệu đã xoá)', unit: ing ? ing.unit : 'g', perKg: rl.perKg, need }; }).filter(s => s.perKg > 0);
       g.spices.forEach(s => { const t = ingTotals[s.ingredientId] = ingTotals[s.ingredientId] || { ingredientId: s.ingredientId, name: s.name, unit: s.unit, need: 0, from: [] }; t.need += s.need; t.from.push({ product: g.label, need: s.need }); });
     });
     const ings = Object.values(ingTotals).sort((a, c) => c.need - a.need);
@@ -337,11 +505,11 @@
   /** Món thịt/cá trong đơn đang mở mà thiếu công thức. */
   /** Danh sách chốt mẻ: mỗi đơn (mã khách + mã đơn) một dòng, kèm các món, kg, vị, giờ giao. */
   function batchRoster(b) {
-    const ready = readyAt(b.startAt, Math.max(0, ...breakdown(b).groups.map(g => (g.recipe && g.recipe.marinateMin) || 0)));
+    const ready = batchReady(b);
     const by = {}; batchLines(b).forEach(l => { const k = l.extra ? '_extra' : l.orderId; (by[k] = by[k] || []).push(l); });
     return Object.entries(by).map(([k, ls]) => {
       const o = k === '_extra' ? null : order(k); const c = o ? customer(o.customerId) : null;
-      return { key: k, order: o, customer: c, code: c && c.code ? c.code : '', name: o ? customerName(o) : 'Làm sẵn để bán', orderCode: o ? o.code : '', dueAt: o ? o.dueAt : '', late: !!(o && o.dueAt && ready > o.dueAt),
+      return { key: k, order: o, customer: c, code: c && c.code ? c.code : '', name: o ? customerName(o) : 'Làm sẵn để bán', orderCode: o ? o.code : '', dueAt: o ? o.dueAt : '', late: !!(o && o.dueAt && ready && ready > o.dueAt),
         items: ls.map(l => ({ line: l, product: product(l.productId), recipe: lineRecipe(l, b), kg: (l.gram || 0) / 1000, owner: l.owner })) };
     }).sort((a, c) => (a.key === '_extra') - (c.key === '_extra') || (a.dueAt || '9').localeCompare(c.dueAt || '9'));
   }
@@ -378,7 +546,7 @@
       const line = { id: r.id || uid('l'), productId: p.id, name: p.name, unit, owner, note: String(r.note || '').slice(0, 200), batchId: r.batchId || null, gram: 0, qty: 0, recipeId: null };
       if (needsBatch(p)) {
         const rid = r.recipeId !== undefined ? r.recipeId : p.recipeId;
-        if (rid) { const rc = live(recipe(rid)); need(rc, 'Mã vị đã chọn cho "' + p.name + '" không còn.'); need(!rc.kind || rc.kind === p.kind, `Vị ${rc.code || rc.name} dành cho ${rc.kind === 'ca' ? 'cá' : 'thịt'}, không dùng cho "${p.name}".`); line.recipeId = rc.id; }
+        if (rid) { const rc = live(recipe(rid)); need(rc, 'Mã vị đã chọn cho "' + p.name + '" không còn.'); need(kindOk(rc, p), `Vị ${rc.code || rc.name} dành cho ${rc.kind === 'ca' ? 'cá' : 'thịt'}, không dùng cho "${p.name}".`); line.recipeId = rc.id; }
       }
       if (unit === 'kg') { const g = Math.round(Number(r.gram)); need(g > 0, `Nhập số kg cho "${p.name}".`); line.gram = g; }
       else { const q = Math.round(Number(r.qty)); need(q > 0, `Nhập số lượng cho "${p.name}".`); line.qty = q; }
@@ -508,7 +676,7 @@
         const sl = (d.slots || p.slots).map((x, i) => ({ key: p.slots[i].key, name: String(x.name || p.slots[i].name).trim().slice(0, 24) || p.slots[i].name, time: x.time }));
         sl.forEach(x => need(/^\d{2}:\d{2}$/.test(x.time), 'Giờ bắt đầu mẻ chưa đúng.'));
         need(sl[0].time < sl[1].time && sl[1].time < sl[2].time, 'Giờ 3 mẻ phải tăng dần: sáng < trưa < chiều.');
-        ['capKg', 'prepMin', 'finishMin', 'bufferMin'].forEach(k => { if (d[k] !== undefined) { const v = Number(d[k]); need(v >= 0 && v < 10000, 'Giá trị không hợp lệ.'); p[k] = v; } });
+        ['capKg', 'prepMin', 'finishMin', 'coolMin', 'bufferMin'].forEach(k => { if (d[k] !== undefined) { const v = Number(d[k]); need(v >= 0 && v < 10000, 'Giá trị không hợp lệ.'); p[k] = v; } });
         need(p.capKg > 0, 'Sức chứa mỗi mẻ phải lớn hơn 0.');
         p.slots = sl;
         liveBatches().forEach(b => { if (flowIndex(b) === 0 && b.status === 'planned') { b.startAt = slotStart(b.day, b.slot); if (!b.customName) b.name = slotLabel(b.day, b.slot); } });
@@ -561,7 +729,7 @@
     /** Số mục cần đánh dấu của một bước (bước động: cân gia vị, đóng gói). */
     checkCount(b, key) {
       const st = FLOW.find(x => x.key === key); const bd = breakdown(b);
-      if (key === 'weigh') return bd.groups.filter(g => g.recipe).reduce((a, g) => a + g.spices.length, 0);
+      if (key === 'weigh') return st.checks.length + bd.groups.filter(g => g.recipe).reduce((a, g) => a + g.spices.length, 0);
       if (key === 'pack') return st.checks.length + bd.lines.length;
       if (key === 'check') return st.checks.length + batchRoster(b).length;
       return st.checks.length;
@@ -573,12 +741,30 @@
     },
     setStepValue(id, field, productId, value) {
       const b = batch(id); need(b && !b.deleted, 'Không tìm thấy mẻ.'); const f = ensureFlow(b);
-      need(['prepKg', 'core'].includes(field), 'Trường không hợp lệ.');
-      const cur = FLOW[flowIndex(b)]; need(cur && cur.input === field, 'Chỉ nhập được ở bước đang làm.');
-      if (value === '' || value == null) delete f[field][productId]; else f[field][productId] = Number(value);
+      const STEP = { prepKg: 'prep', basis: 'prep', thick: 'prep', level: 'weigh', oven: 'oven', probe: 'cook', rest: 'cook', cool: 'cool', core: 'cook' };
+      need(STEP[field], 'Trường không hợp lệ.');
+      const cur = FLOW[flowIndex(b)]; need(cur && cur.key === STEP[field], 'Chỉ nhập được ở bước đang làm.');
+      const TEXT = ['basis', 'cool'];
+      if (field === 'level') need(value === '' || (Number(value) >= 0.5 && Number(value) <= 1.5), 'Hệ số vị từ 50% đến 150%.');
+      if (field === 'cool' && value) need(validDT(value), 'Thời điểm không hợp lệ.');
+      if (value === '' || value == null) delete f[field][productId]; else f[field][productId] = TEXT.includes(field) ? String(value) : Number(value);
       save(); return b;
     },
+    /** Xác nhận bước. Đo chín có điểm dưới ngưỡng → mẻ bị GIỮ (ghi lại, không qua bước). */
     confirmStep(id, key, opts = {}) {
+      try { return Actions._confirmStep(id, key, opts); } catch (e) {
+        if (/^GIỮ MẺ/.test(e.message)) { tx(() => { const b = batch(id); b.hold = { type: 'cook', reason: e.message.replace(/^GIỮ MẺ — /, ''), at: nowLocal() }; b.history.push({ at: nowLocal(), text: 'Giữ mẻ: ' + b.hold.reason }); }); }
+        throw e;
+      }
+    },
+    /** QC không duyệt: huỷ mẻ, các món trở về "chờ xếp mẻ" để làm lại. */
+    qcReject(id, by, note) {
+      return tx(() => { const b = batch(id); need(b && !b.deleted, 'Không tìm thấy mẻ.'); need(String(by || '').trim(), 'Nhập tên QC.');
+        b.qc = { decision: 'reject', by: String(by).trim(), note: String(note || ''), at: nowLocal() }; b.status = 'cancelled';
+        liveOrders().forEach(o => o.lines.forEach(l => { if (l.batchId === b.id) l.batchId = null; }));
+        b.history.push({ at: nowLocal(), text: 'QC không duyệt xuất (' + b.qc.by + '): ' + (note || b.hold && b.hold.reason || '') }); return b; });
+    },
+    _confirmStep(id, key, opts = {}) {
       return tx(() => {
         const b = batch(id); need(b && !b.deleted, 'Không tìm thấy mẻ.');
         need(!['cancelled'].includes(b.status), 'Mẻ đã huỷ.');
@@ -600,15 +786,29 @@
         if (key === 'check') b.roster = batchRoster(b).map(r => ({ key: r.key, code: r.code, name: r.name, orderCode: r.orderCode, items: r.items.map(it => ({ productId: it.product && it.product.id, recipeId: it.recipe && it.recipe.id, kg: it.kg, owner: it.owner })) }));
         if (key === 'prep') bd.groups.forEach(g => need(f.prepKg[g.key] > 0, 'Nhập kg sau sơ chế cho ' + g.label + '.'));
         if (key === 'weigh') need(!bd.missing.length, 'Chưa có công thức cho: ' + bd.missing.map(p => p.name).join(', ') + '. Tạo công thức trước khi cân gia vị.');
+        if (key === 'oven') need(f.oven.cab > 0, 'Nhập nhiệt khoang đo ngang vỉ.');
         if (key === 'oven' && f.marinateAt && !opts.force) {
           const early = bd.groups.filter(g => g.recipe && g.marinateMin && minutesSince(f.marinateAt) < g.marinateMin);
           need(!early.length, 'EARLY:' + early.map(g => g.label + ' (cần ' + fmtMin(g.marinateMin) + ', mới ' + fmtMin(minutesSince(f.marinateAt)) + ')').join(', '));
         }
-        if (key === 'cook') bd.groups.forEach(g => { const t = f.core[g.key]; need(t != null && !isNaN(t), 'Nhập nhiệt tâm đo được cho ' + g.label + '.'); need(t >= (g.coreTemp || 63), g.label + ' mới ' + t + '°C, cần ≥ ' + (g.coreTemp || 63) + '°C. Nướng tiếp rồi đo lại.'); });
+        if (key === 'prep') bd.groups.forEach(g => { if (g.cut && g.cut.bone) need(f.basis[g.key], 'Chọn cơ sở cân (còn xương / đã rút xương) cho ' + g.label + '.'); });
+        if (key === 'cook') { const pc = probeCheck(b); need(!pc.missing.length, 'Thiếu điểm đo bắt buộc: ' + pc.missing.join('; ') + '.'); need(!pc.low.length, 'GIỮ MẺ — chưa đạt nhiệt tâm: ' + pc.low.join('; ') + '. Nấu tiếp và đo lại.'); need(!pc.rest.length, 'Chưa đủ thời gian nghỉ: ' + pc.rest.join('; ') + '.'); }
+        if (key === 'cool') { const cc = coolCheck(f); need(!cc.missing, 'Ghi đủ 3 mốc làm nguội: 57°C, 21°C và ≤5°C.'); need(!cc.order, 'Các mốc làm nguội phải theo thứ tự thời gian.'); }
+        if (key === 'pack') {
+          b.qc = { decision: 'release', by: String(opts.by || '').trim(), at: nowLocal() };
+          need(!b.hold, 'Mẻ đang bị giữ: ' + (b.hold && b.hold.reason) + ' QC không duyệt xuất được.');
+          const qc = String(opts.by || '').trim().toLowerCase(); const doers = ['cook', 'cool'].map(k => f.by[k] && String(f.by[k].name).trim().toLowerCase()).filter(Boolean);
+          need(!doers.includes(qc), 'QC phải là người duyệt độc lập — khác người đo chín và người làm nguội.');
+        }
         if (key === 'prep') { b.recipeSnap = {}; bd.groups.forEach(g => { if (g.recipe) b.recipeSnap[g.recipe.id] = JSON.parse(JSON.stringify({ ...g.recipe, snapAt: nowLocal() })); }); }
+        need(String(opts.by || '').trim(), 'Nhập tên người thực hiện bước này.');
+        f.by[key] = { name: String(opts.by).trim().slice(0, 40), at: nowLocal() };
         f.done[key] = nowLocal();
         if (key === 'marinate') f.marinateAt = nowLocal();
-        b.history.push({ at: nowLocal(), text: 'Xong bước ' + (idx + 1) + ': ' + st.title + (opts.force ? ' (chưa đủ giờ ướp)' : '') });
+        if (key === 'oven') f.oven.inAt = nowLocal();
+        if (key === 'cook' && b.hold && b.hold.type === 'cook') delete b.hold;
+        if (key === 'cool') { const cc = coolCheck(f); if (!cc.ok) { b.hold = { type: 'cool', reason: 'Làm nguội vượt giới hạn — ' + cc.over + '.', at: nowLocal() }; b.history.push({ at: nowLocal(), text: 'Giữ mẻ: ' + b.hold.reason }); } }
+        b.history.push({ at: nowLocal(), text: 'Xong bước ' + (idx + 1) + ': ' + st.title + ' · ' + f.by[key].name + (opts.force ? ' (chưa đủ giờ ướp)' : '') });
         if (b.status === 'planned') b.status = 'doing';
         if (idx === FLOW.length - 1) { b.status = 'done'; b.doneAt = nowLocal(); b.history.push({ at: nowLocal(), text: 'Hoàn thành mẻ' }); }
         return b;
@@ -654,11 +854,11 @@
         const code = String(d.code || '').trim().toUpperCase(); need(code, 'Nhập mã công thức (ví dụ SM07).');
         need(/^[A-Z0-9-]{2,12}$/.test(code), 'Mã chỉ gồm chữ không dấu, số và gạch ngang (2–12 ký tự).');
         need(!state.recipes.some(r => !r.deleted && r.code === code && r.id !== d.id), 'Mã ' + code + ' đã có.');
-        need(['thit', 'ca'].includes(d.kind || 'thit'), 'Chọn công thức cho thịt hay cá.');
+        need(['thit', 'ca', 'chung'].includes(d.kind || 'thit'), 'Chọn công thức cho thịt, cá hay dùng chung.');
         const layers = { dau: String((d.layers || {}).dau || ''), giua: String((d.layers || {}).giua || ''), nen: String((d.layers || {}).nen || ''), hau: String((d.layers || {}).hau || '') };
         const fields = { code, name, altName: String(d.altName || '').trim(), kind: d.kind || 'thit', meatHint: String(d.meatHint || ''), desc: String(d.desc || ''), layers, status: d.status === 'duyet' ? 'duyet' : 'thu', sourceVerified: !!d.sourceVerified, group: d.group || 'nen', prep, cook, lines, marinate: String(d.marinate || ''), marinateMin, coreTemp, steps: String(d.steps || ''), note: String(d.note || '') };
         if (d.photo !== undefined) fields.photo = d.photo;
-        if (Array.isArray(d.meats)) { d.meats.forEach(pid => { const p = product(pid); need(p && p.kind === fields.kind, `"${p ? p.name : pid}" không cùng loại ${fields.kind === 'ca' ? 'cá' : 'thịt'}.`); }); fields.meats = d.meats.slice(); }
+        if (Array.isArray(d.meats)) { d.meats.forEach(pid => { const p = product(pid); need(p && (fields.kind === 'chung' || p.kind === fields.kind), `"${p ? p.name : pid}" không cùng loại ${fields.kind === 'ca' ? 'cá' : 'thịt'}.`); }); fields.meats = d.meats.slice(); }
         let rc;
         if (d.id) { rc = recipe(d.id); need(rc && !rc.deleted, 'Không tìm thấy công thức.'); Object.assign(rc, fields); rc.updatedAt = nowLocal(); }
         else { rc = { id: uid('r'), ...fields, createdAt: nowLocal() }; state.recipes.push(rc); }
@@ -667,7 +867,7 @@
           liveOrders().filter(o => !o.cancelled && !o.deliveredAt).forEach(o => o.lines.forEach(l => { const bb = l.batchId ? batch(l.batchId) : null; if (d.meats.includes(l.productId) && !lineRecipe(l) && (!bb || !locked(bb))) l.recipeId = rc.id; }));
           liveBatches().filter(bb => !locked(bb) && bb.status !== 'done').forEach(bb => (bb.extras || []).forEach(x => { if (d.meats.includes(x.productId) && !lineRecipe(x)) x.recipeId = rc.id; }));
         } else if (Array.isArray(d.productIds)) {
-          state.products.forEach(p => { if (d.productIds.includes(p.id)) { need(p.kind === rc.kind, `"${p.name}" là ${KIND[p.kind]}, không đặt vị ${rc.kind === 'ca' ? 'cá' : 'thịt'} làm mặc định.`); p.recipeId = rc.id; } else if (p.recipeId === rc.id) p.recipeId = null; });
+          state.products.forEach(p => { if (d.productIds.includes(p.id)) { need(kindOk(rc, p), `"${p.name}" là ${KIND[p.kind]}, không đặt vị ${rc.kind === 'ca' ? 'cá' : 'thịt'} làm mặc định.`); p.recipeId = rc.id; } else if (p.recipeId === rc.id) p.recipeId = null; });
           // Dòng đơn / làm thêm đang mở của các món này mà chưa có vị → gán vị mới
           const open = (bid) => { const bb = bid ? batch(bid) : null; return !bb || bb.deleted || bb.status === 'cancelled' || !locked(bb); };
           liveOrders().filter(o => !o.cancelled && !o.deliveredAt).forEach(o => o.lines.forEach(l => { if (d.productIds.includes(l.productId) && !lineRecipe(l) && open(l.batchId)) l.recipeId = rc.id; }));
@@ -705,10 +905,15 @@
         need(!state.products.some(p => p.id !== d.id && !p.archived && p.name.toLowerCase() === name.toLowerCase()), `Đã có món "${name}".`);
         const price = Number(d.price) || 0, fee = Number(d.fee) || 0; need(price >= 0 && fee >= 0, 'Giá không âm.');
         const fields = { name, kind: d.kind, unit: d.kind === 'khac' ? (d.unit || 'chai') : 'kg', price, fee: d.kind === 'khac' ? 0 : fee, recipeId: d.kind === 'khac' ? null : (d.recipeId || null), note: String(d.note || '') };
-        if (fields.recipeId) { const rc = live(recipe(fields.recipeId)); need(rc, 'Công thức không còn.'); need(rc.kind === fields.kind, 'Vị mặc định phải cùng loại (thịt/cá) với món.'); }
-        if (d.id) { const p = product(d.id); need(p, 'Không tìm thấy món.'); Object.assign(p, fields); return p; }
+        if (fields.recipeId) { const rc = live(recipe(fields.recipeId)); need(rc, 'Công thức không còn.'); need(kindOk(rc, fields), 'Vị mặc định phải cùng loại (thịt/cá) với món.'); }
+        if (d.id) { const p = product(d.id); need(p, 'Không tìm thấy món.'); Object.assign(p, fields); if (price > 0) p.priceTBD = false; return p; }
         const p = { id: uid('m'), ...fields, archived: false }; state.products.push(p); return p;
       });
+    },
+    /** Áp giá bán (đồng/kg TP) và phí gia công (đồng/kg NL) từ bảng giá. Chỉ admin. */
+    setPrice(id, price, fee) {
+      need(Data.role !== 'staff', 'Chỉ admin được đổi giá.');
+      return tx(() => { const p = product(id); need(p && !p.archived, 'Không tìm thấy món.'); price = Math.round(Number(price)); fee = Math.round(Number(fee)); need(price > 0 && fee >= 0, 'Giá phải lớn hơn 0.'); p.price = price; p.fee = fee; p.priceTBD = false; return p; });
     },
     archiveProduct(id, val = true) { return tx(() => { const p = product(id); need(p, 'Không tìm thấy món.'); p.archived = !!val; return p; }); },
     _addCustomer(d) {
@@ -795,8 +1000,8 @@
     Actions.setOrderFlag(o2.id, 'received', true);
     // mẻ sáng nay: đã kiểm, đã sơ chế (cân thực), đang ở bước cân gia vị
     const tick = (bid, key) => { const bb = batch(bid); const n = Actions.checkCount(bb, key); for (let i = 0; i < n; i++) Actions.setCheck(bid, key, i, true); if (key === 'check') batchRoster(bb).forEach(r => Actions.setCheck(bid, 'check', 'r:' + r.key, true)); };
-    tick(b2.id, 'check'); Actions.confirmStep(b2.id, 'check');
-    tick(b2.id, 'prep'); breakdown(batch(b2.id)).groups.forEach(g => Actions.setStepValue(b2.id, 'prepKg', g.key, +(g.prepEst - 0.03).toFixed(2))); Actions.confirmStep(b2.id, 'prep');
+    tick(b2.id, 'check'); Actions.confirmStep(b2.id, 'check', { by: 'Chị Hai' });
+    tick(b2.id, 'prep'); breakdown(batch(b2.id)).groups.forEach(g => Actions.setStepValue(b2.id, 'prepKg', g.key, +(g.prepEst - 0.03).toFixed(2))); Actions.confirmStep(b2.id, 'prep', { by: 'Chị Hai' });
     Actions.setCheck(b2.id, 'weigh', 0, true); Actions.setCheck(b2.id, 'weigh', 1, true);
     void o3; void o4; void B;
     return state;
@@ -807,7 +1012,7 @@
     nowLocal, today, addDays, dayOf, timeOf, validDT, parseNum, parseMoney, r2,
     product, recipe, ingredient, customer, order, batch, liveOrders, liveBatches, needsBatch, recipeOf, customerName,
     lineRawKg, lineFinishedKg, lineMoney, orderSum, orderStatus, batchLines, breakdown, missingRecipes, unassignedLines, events,
-    batchRoster, SPEC, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
+    batchRoster, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
     DOW, dowOf, plan, slots, slotDef, slotStart, slotLabel, batchAt, isOpen, readyAt, batchReady, batchKg, batchMarinate, suggestSlot, orderBatches, lastOrderOf, resolveCustomerPreview: (name, phone) => { const live = state.customers.filter(c => !c.deleted); const ph = digits(phone); return (ph.length >= 9 && live.find(x => x.phone && digits(x.phone).slice(-9) === ph.slice(-9))) || (name && live.find(x => normName(x.name) === normName(name))) || null; },
     role: null
   };
