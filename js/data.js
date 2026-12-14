@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '5.0.0';
+  const VERSION = '5.1.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -227,6 +227,24 @@
     ['m_caloc', 'Cá lóc phi lê', 160, 24, 335, 70, [0.5, 1], [1.5, 3], 15],
     ['m_cachem', 'Cá chẽm phi lê', 210, 22, 425, 70, [0.5, 1], [1.5, 3], 15]
   ].map(([pid, name, P, loss, sell, fee, mar, T, G]) => ({ pid, name, P, loss, sell, fee, mar, T, G, assumed: !/heo đen|Thịt heo thường|Bò thịt|Nạm|Sườn bò|Dê|dê|Gà/.test(name) }));
+  /* Món file giá chưa có: giá mua suy từ giá thị trường bán lẻ (xem 14/12/2026) hoặc từ dòng gần nhất trong bảng.
+     Giá bán và phí gia công KHÔNG đoán tay: lấy biên lãi và hệ số phí trung vị của 18 dòng gốc (xem estPrice). */
+  const PRICE_EST = [
+    ['m_ga_bobuom', 'Gà bổ bướm', 120, 25, [6, 12], [2.5, 4], 17, 'Cùng giá gà nguyên con của chủ bếp (120).'],
+    ['m_ga_canhdui', 'Cánh hoặc đùi gà', 100, 25, [2, 6], [1.5, 3], 17, 'Bán lẻ: cánh gà ~123/kg, đùi tỏi ~89/kg, đùi góc tư 70–90/kg.'],
+    ['m_vit_uc', 'Ức vịt có da', 180, 30, [2, 4], [1, 2], 20, 'Ước từ vịt nguyên con 100/kg; ức là phần nạc giá cao. Cần báo giá lò mổ.'],
+    ['m_vit_dui', 'Đùi vịt', 130, 30, [4, 8], [2, 3.5], 20, 'Ước từ vịt nguyên con 100/kg. Cần báo giá lò mổ.'],
+    ['m_be_than', 'Thăn bê', 280, 30, [2, 4], [1, 2.5], 20, 'Thăn cao hơn đùi bê (220 giả định) khoảng 25%.'],
+    ['m_be_bap', 'Bắp chân bê khoanh có xương', 180, 25, [6, 10], [3, 6], 23, 'Còn xương, thấp hơn đùi bê 220.'],
+    ['m_be_dui', 'Đùi bê rút xương', 240, 30, [6, 12], [3, 5], 22, 'Đùi bê 220 + phần rút xương.'],
+    ['m_be_chan', 'Chân bê nguyên xương', 200, 27, [6, 12], [7, 11], 23, 'Như đùi bê nguyên da; giờ máy chỉ giữ chỗ lịch, giờ xông chờ xác lập.'],
+    ['m_be_suonvai', 'Sườn bê / vai bê', 200, 28, [4, 8], [3, 5], 22, 'Có xương, thấp hơn đùi bê 220.'],
+    ['m_de_suon', 'Sườn dê', 200, 30, [3, 6], [2, 3], 22, 'Dê 220 của chủ bếp, trừ phần xương.'],
+    ['m_de_vai', 'Vai / bắp chân dê', 210, 30, [6, 10], [3, 6], 22, 'Dê 220 của chủ bếp, phần nhiều gân.'],
+    ['m_de_chan', 'Chân dê nguyên xương', 220, 26, [6, 10], [6, 10], 23, 'Như đùi dê nguyên da; giờ xông chờ xác lập.'],
+    ['m_ca_nguyen', 'Cá nguyên con làm sạch', 90, 22, [0.5, 1], [1, 2], 13, 'Bán lẻ cá basa cắt khúc ~92/kg; cá lóc nguyên con cần báo giá.'],
+    ['m_trau', 'Vai trâu rút xương', 280, 35, [10, 16], [6, 10], 20, 'Trâu nội 240–330/kg, trâu nhập 165–265/kg (CafeF).']
+  ];
   const PRICE_NEW = [['m_xuong_heo', 'Xương heo nấu nước dùng', 'thit'], ['m_xuong_bo', 'Xương bò nấu nước dùng', 'thit'], ['m_ca_basa', 'Cá basa cắt khúc', 'ca']];
   const COST_DEF = { kw: 2, kwh: 3.5, labor: 40, baseH: 4, watch: 0.25, chips: 60, water: 30, depr: 50, pack: 8 };
   const ceil5 = (x) => Math.ceil(x / 5 - 1e-9) * 5;
@@ -252,13 +270,23 @@
       target: (V + A / out) / (d * (1 - f - m)),
       cost: { meat: P * Q, spice: G * Q, labor, power, chips: o.chips, water: o.water, depr: o.depr, pack: o.pack * out } };
   }
+  const med = (a) => { const x = [...a].sort((p, q) => p - q); const n = x.length; return n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2; };
+  const BASE_CALC = PRICE_ROWS.map(r => costCalc({ Q: 35, Y: 1 - r.loss / 100, T: (r.T[0] + r.T[1]) / 2, P: r.P, G: r.G, sell: r.sell, fee: r.fee }));
+  /** Biên lãi trung vị (giá bán) và hệ số phí/chi phí chế biến trung vị (gia công) của 18 dòng gốc. */
+  const EST_RULE = { margin: med(BASE_CALC.map(c => c.margin)), feeK: med(PRICE_ROWS.map((r, i) => r.fee / BASE_CALC[i].C)) };
+  function estPrice(P, loss, T, G, Q = 35) {
+    const c = costCalc({ Q, Y: 1 - loss / 100, T: (T[0] + T[1]) / 2, P, G });
+    return { sell: ceil5(c.V / (1 - EST_RULE.margin)), fee: ceil5(c.C * EST_RULE.feeK) };
+  }
+  PRICE_EST.forEach(([pid, name, P, loss, mar, T, G, note]) => { const e = estPrice(P, loss, T, G); PRICE_ROWS.push({ pid, name, P, loss, sell: e.sell, fee: e.fee, mar, T, G, assumed: true, est: true, note }); });
   const priceRow = (pid) => PRICE_ROWS.find(r => r.pid === pid) || null;
-  const PRICE_V = 1;
+  const PRICE_V = 2;
   /** Áp bảng giá 14/12/2026 vào món (một lần). Giá lưu bằng đồng. */
   function applyPrice(st) {
     if ((st.priceV || 0) >= PRICE_V) return false;
     PRICE_NEW.forEach(([id, name, kind]) => { if (!(st.products || []).some(p => p.id === id)) st.products.push({ id, name, kind, unit: 'kg', price: 0, fee: 0, recipeId: kind === 'ca' ? 'r_sm05' : 'r_sm01', note: '' }); });
-    (st.products || []).forEach(p => { const r = priceRow(p.id); if (!r) return; p.price = r.sell * 1000; p.fee = r.fee * 1000; p.priceTBD = false; p.cost = { P: r.P, loss: r.loss, G: r.G, T: r.T, mar: r.mar }; });
+    const v = st.priceV || 0;
+    (st.products || []).forEach(p => { const r = priceRow(p.id); if (!r) return; if (r.est ? !(p.priceTBD || !p.price || p.id === 'm_trau' || v < 1) : v >= 1) return; p.price = r.sell * 1000; p.fee = r.fee * 1000; p.priceTBD = false; p.cost = { P: r.P, loss: r.loss, G: r.G, T: r.T, mar: r.mar }; });
     st.priceV = PRICE_V; return true;
   }
   const kindOk = (rc, p) => !rc || !rc.kind || rc.kind === 'chung' || !p || rc.kind === p.kind;
@@ -273,10 +301,11 @@
   const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   const dowOf = (d) => new Date(String(d).slice(0, 10) + 'T00:00:00Z').getUTCDay();
   const DEF_SLOTS = [{ key: 's1', name: 'Mẻ sáng', time: '06:00' }, { key: 's2', name: 'Mẻ trưa', time: '11:00' }, { key: 's3', name: 'Mẻ chiều', time: '16:00' }];
-  const DEF_PLAN = { capKg: 15, prepMin: 60, finishMin: 240, coolMin: 120, bufferMin: 30 };
+  const DEF_PLAN = { capKg: 35, capMin: 30, capMax: 40, capAuto: 1, prepMin: 60, finishMin: 240, coolMin: 120, bufferMin: 30 };
   function plan() {
     const st = state.settings = state.settings || {};
     if (!Array.isArray(st.slots) || st.slots.length !== 3) st.slots = DEF_SLOTS.map(x => ({ ...x }));
+    if (st.capV !== 1) { if (!(Number(st.capKg) >= 30)) st.capKg = 35; st.capV = 1; }
     Object.keys(DEF_PLAN).forEach(k => { if (!(Number(st[k]) >= 0)) st[k] = DEF_PLAN[k]; });
     return st;
   }
@@ -297,6 +326,31 @@
   function batchTiming(b) { return timingMax(breakdown(b).groups.map(g => timingOf(g.product, g.recipe))); }
   function batchMarinate(b) { return batchTiming(b).mar; }
   const batchReady = (b) => { const t = batchTiming(b); return readyAt(b.startAt, t.mar, t.smoke); };
+  /* ---------- Sức chứa tủ: tải quy đổi + tự điều chỉnh 30–40 kg ----------
+     Hàng cồng kềnh chiếm chỗ hơn khối lượng: gà/vịt nguyên con ×1,3; đùi, chân nguyên khối ×1,2; xương ×0,9. */
+  const SPACE_CUT = { ga_nguyen: 1.3, vit_nguyen: 1.3, ga_bobuom: 1.15, be_chan_nguyen: 1.2, be_dui_da: 1.2, de_chan_nguyen: 1.2, de_dui_da: 1.2, heo_changio: 1.15 };
+  const SPACE_PRODUCT = { m_xuong_heo: 0.9, m_xuong_bo: 0.9 };
+  const spaceOf = (p) => !p ? 1 : (SPACE_PRODUCT[p.id] || (p.cutId && SPACE_CUT[p.cutId]) || 1);
+  const lineLoad = (l, b) => (lineRawKg(l, b) || 0) * spaceOf(product(l.productId));
+  function batchLoad(b, exceptOrderId) { return batchLines(b).filter(l => !exceptOrderId || l.orderId !== exceptOrderId).reduce((a, l) => a + lineLoad(l, b), 0); }
+  /** Sức chứa dùng để xếp mẻ. Tự điều chỉnh theo mẻ thật: mẻ QC đạt ở tải cao hơn thì nâng (tối đa capMax);
+      mẻ bị giữ vì chưa đạt nhiệt tâm thì hạ xuống dưới tải đó (tối thiểu capMin). */
+  function capInfo() {
+    const p = plan(); const lo = Number(p.capMin) || 30, hi = Math.max(Number(p.capMax) || 40, lo), base = Math.min(Math.max(Number(p.capKg) || 35, lo), hi);
+    const r05 = (x) => Math.floor(x * 2) / 2;
+    if (!Number(p.capAuto)) return { cap: base, min: lo, max: hi, base, auto: false, why: 'Đặt tay' };
+    const since = addDays(today(), -60);
+    const rec = (state.batches || []).filter(b => !b.deleted && b.loadKg > 0 && (b.day || '') >= since);
+    const ok = rec.filter(b => b.status === 'done' && !b.cookHeld).map(b => b.loadKg);
+    const bad = rec.filter(b => b.cookHeld && b.loadKg >= lo * 0.8).map(b => b.loadKg); // mẻ nhẹ chưa đạt nhiệt không phải do tải
+    let cap = base, why = 'Mục tiêu ' + base + ' kg';
+    const proven = ok.filter(x => x >= base * 0.9);
+    if (proven.length >= 2) { const m = Math.max(...proven); if (m + 2.5 > cap) { cap = r05(Math.min(hi, m + 2.5)); why = proven.length + ' mẻ QC đạt ở ~' + num1(m) + ' kg → nâng thử ' + cap + ' kg'; } }
+    const lowBad = bad.length ? Math.min(...bad) : null;
+    if (lowBad != null && lowBad <= cap) { cap = r05(Math.max(lo, lowBad - 2.5)); why = 'Mẻ ~' + num1(lowBad) + ' kg chưa đạt nhiệt tâm → hạ còn ' + cap + ' kg'; }
+    return { cap, min: lo, max: hi, base, auto: true, why, okN: ok.length, badN: bad.length };
+  }
+  const num1 = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
   function batchKg(b, exceptOrderId) { return batchLines(b).filter(l => !exceptOrderId || l.orderId !== exceptOrderId).reduce((a, l) => a + (lineRawKg(l, b) || 0), 0); }
   /**
    * Gợi ý mẻ cho một đơn: mẻ MUỘN NHẤT vẫn xong trước giờ giao (trừ khoảng đệm), sau giờ nhận nguyên liệu khách,
@@ -307,7 +361,7 @@
     const bl = (d.lines || []).filter(l => needsBatch(product(l.productId)));
     if (!bl.length) return null;
     const tNew = timingMax(bl.map(l => timingOf(product(l.productId), lineRecipe(l)))); const mm = tNew.mar;
-    const kgNew = bl.reduce((a, l) => a + (lineRawKg(l) || 0), 0);
+    const kgNew = bl.reduce((a, l) => a + lineLoad(l), 0); const CAP = capInfo().cap;
     const from = d.receiveAt && bl.some(l => l.owner === 'CUSTOMER') && d.receiveAt > now ? d.receiveAt : now;
     const cands = [];
     for (let i = -1; i < 15; i++) {
@@ -317,11 +371,11 @@
         if (b && !isOpen(b)) return;
         // mẻ đã tới giờ nhưng chưa bắt đầu sơ chế vẫn nhận thêm trong 90 phút
         if (start < from && !(from === now && b && flowIndex(b) === 0 && start >= addMinutes(now, -90))) return;
-        const load = b ? batchKg(b, d.orderId) : 0;
+        const load = b ? batchLoad(b, d.orderId) : 0;
         const tAll = b ? timingMax([tNew, batchTiming(b)]) : tNew; const ready = readyAt(start, tAll.mar, tAll.smoke);
         const keys = new Set(bl.map(l => l.productId + '|' + ((lineRecipe(l) || {}).id || '')));
         const mates = b ? [...new Set(batchLines(b).filter(x => !x.extra && x.orderId !== d.orderId && keys.has(x.productId + '|' + ((lineRecipe(x, b) || {}).id || ''))).map(x => x.orderId))] : [];
-        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, mates, full: load + kgNew > Number(p.capKg) + 1e-9, unknown: ready == null, fits: ready != null && (!d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin))) });
+        cands.push({ day, slot: sl.key, label: slotLabel(day, sl.key), startAt: start, readyAt: ready, load, kg: kgNew, batchId: b ? b.id : null, mates, full: load + kgNew > CAP + 1e-9, unknown: ready == null, fits: ready != null && (!d.dueAt || ready <= addMinutes(d.dueAt, -Number(p.bufferMin))) });
       });
     }
     if (!cands.length) return null;
@@ -676,8 +730,9 @@
         const sl = (d.slots || p.slots).map((x, i) => ({ key: p.slots[i].key, name: String(x.name || p.slots[i].name).trim().slice(0, 24) || p.slots[i].name, time: x.time }));
         sl.forEach(x => need(/^\d{2}:\d{2}$/.test(x.time), 'Giờ bắt đầu mẻ chưa đúng.'));
         need(sl[0].time < sl[1].time && sl[1].time < sl[2].time, 'Giờ 3 mẻ phải tăng dần: sáng < trưa < chiều.');
-        ['capKg', 'prepMin', 'finishMin', 'coolMin', 'bufferMin'].forEach(k => { if (d[k] !== undefined) { const v = Number(d[k]); need(v >= 0 && v < 10000, 'Giá trị không hợp lệ.'); p[k] = v; } });
+        ['capKg', 'capMin', 'capMax', 'capAuto', 'prepMin', 'finishMin', 'coolMin', 'bufferMin'].forEach(k => { if (d[k] !== undefined) { const v = Number(d[k]); need(v >= 0 && v < 10000, 'Giá trị không hợp lệ.'); p[k] = v; } });
         need(p.capKg > 0, 'Sức chứa mỗi mẻ phải lớn hơn 0.');
+        need(p.capMin > 0 && p.capMin <= p.capKg && p.capKg <= p.capMax, 'Sức chứa: tối thiểu ≤ mục tiêu ≤ tối đa.');
         p.slots = sl;
         liveBatches().forEach(b => { if (flowIndex(b) === 0 && b.status === 'planned') { b.startAt = slotStart(b.day, b.slot); if (!b.customName) b.name = slotLabel(b.day, b.slot); } });
         return p;
@@ -753,7 +808,7 @@
     /** Xác nhận bước. Đo chín có điểm dưới ngưỡng → mẻ bị GIỮ (ghi lại, không qua bước). */
     confirmStep(id, key, opts = {}) {
       try { return Actions._confirmStep(id, key, opts); } catch (e) {
-        if (/^GIỮ MẺ/.test(e.message)) { tx(() => { const b = batch(id); b.hold = { type: 'cook', reason: e.message.replace(/^GIỮ MẺ — /, ''), at: nowLocal() }; b.history.push({ at: nowLocal(), text: 'Giữ mẻ: ' + b.hold.reason }); }); }
+        if (/^GIỮ MẺ/.test(e.message)) { tx(() => { const b = batch(id); b.cookHeld = true; b.hold = { type: 'cook', reason: e.message.replace(/^GIỮ MẺ — /, ''), at: nowLocal() }; b.history.push({ at: nowLocal(), text: 'Giữ mẻ: ' + b.hold.reason }); }); }
         throw e;
       }
     },
@@ -783,6 +838,7 @@
         const left = Array.from({ length: n }, (_, i) => i).filter(i => !ch[i]).length;
         need(left === 0, 'Còn ' + left + ' mục chưa đánh dấu ở bước "' + st.title + '".');
         }
+        if (key === 'check') b.loadKg = Math.round(batchLoad(b) * 100) / 100;
         if (key === 'check') b.roster = batchRoster(b).map(r => ({ key: r.key, code: r.code, name: r.name, orderCode: r.orderCode, items: r.items.map(it => ({ productId: it.product && it.product.id, recipeId: it.recipe && it.recipe.id, kg: it.kg, owner: it.owner })) }));
         if (key === 'prep') bd.groups.forEach(g => need(f.prepKg[g.key] > 0, 'Nhập kg sau sơ chế cho ' + g.label + '.'));
         if (key === 'weigh') need(!bd.missing.length, 'Chưa có công thức cho: ' + bd.missing.map(p => p.name).join(', ') + '. Tạo công thức trước khi cân gia vị.');
@@ -1012,7 +1068,7 @@
     nowLocal, today, addDays, dayOf, timeOf, validDT, parseNum, parseMoney, r2,
     product, recipe, ingredient, customer, order, batch, liveOrders, liveBatches, needsBatch, recipeOf, customerName,
     lineRawKg, lineFinishedKg, lineMoney, orderSum, orderStatus, batchLines, breakdown, missingRecipes, unassignedLines, events,
-    batchRoster, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
+    batchRoster, EST_RULE, estPrice, capInfo, batchLoad, spaceOf, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
     DOW, dowOf, plan, slots, slotDef, slotStart, slotLabel, batchAt, isOpen, readyAt, batchReady, batchKg, batchMarinate, suggestSlot, orderBatches, lastOrderOf, resolveCustomerPreview: (name, phone) => { const live = state.customers.filter(c => !c.deleted); const ph = digits(phone); return (ph.length >= 9 && live.find(x => x.phone && digits(x.phone).slice(-9) === ph.slice(-9))) || (name && live.find(x => normName(x.name) === normName(name))) || null; },
     role: null
   };

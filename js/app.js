@@ -64,10 +64,10 @@
   App.hmDay = (dt) => dt ? dt.slice(11, 16) + ' ' + Data.DOW[Data.dowOf(dt)] + ' ' + dt.slice(8, 10) + '/' + dt.slice(5, 7) : '';
   /** Danh sách lựa chọn mẻ cho đơn. value: 'auto' | 'keep' | 'YYYY-MM-DD|s1' | '' */
   App.slotOptions = function (sg, value, keepLabel) {
-    const cap = Data.plan().capKg; const opts = [];
+    const cap = Data.capInfo().cap; const opts = [];
     if (keepLabel) opts.push(['keep', 'Giữ mẻ hiện tại · ' + keepLabel]);
     if (sg) opts.push(['auto', 'Tự xếp: ' + sg.label + ' (đề xuất)']);
-    (sg ? sg.cands.slice(0, 15) : []).forEach(c => opts.push([c.day + '|' + c.slot, c.label + ' · ' + num(c.load) + '/' + num(cap) + ' kg' + (c.fits ? '' : ' · không kịp giờ giao')]));
+    (sg ? sg.cands.slice(0, 15) : []).forEach(c => opts.push([c.day + '|' + c.slot, c.label + ' · ' + num(c.load, 1) + '/' + num(cap) + ' kg' + (c.fits ? '' : ' · không kịp giờ giao')]));
     if (value && value.includes('|') && !opts.some(o => o[0] === value)) opts.push([value, Data.slotLabel(...value.split('|'))]);
     opts.push(['', 'Để chờ, xếp sau']);
     return opts.map(([v, n]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -75,11 +75,11 @@
   /** Ô thông tin mẻ đã chọn: bắt đầu, xong khoảng, kịp giao, còn chỗ. */
   App.slotInfo = function (c, why) {
     if (!c) return '';
-    const cap = Data.plan().capKg; const after = c.load + c.kg;
+    const cap = Data.capInfo().cap; const after = c.load + c.kg;
     if (c.readyAt == null || why === 'unknown') return `<div class="slotinfo warn"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · chưa ước được giờ xong</div></div></div><div class="small" style="margin-top:6px">Phần cắt này giờ xông còn "chờ xác lập bằng mẻ thử" — xếp vào mẻ sớm nhất còn chỗ, giao theo nhiệt tâm thực đo, nên hẹn giao rộng.</div></div>`;
     const tone = why === 'late' || !c.fits ? 'bad' : (after > cap ? 'warn' : 'ok');
     const mates = (c.mates || []).length;
-    const msg = !c.fits ? 'Không kịp giờ giao — xong khoảng ' + App.hmDay(c.readyAt) + '. Nên hẹn giao muộn hơn.' : after > cap ? 'Mẻ sẽ vượt sức chứa (' + num(after) + '/' + num(cap) + ' kg sống).' : 'Kịp giờ giao · mẻ còn chỗ (' + num(after) + '/' + num(cap) + ' kg sống).';
+    const msg = !c.fits ? 'Không kịp giờ giao — xong khoảng ' + App.hmDay(c.readyAt) + '. Nên hẹn giao muộn hơn.' : after > cap ? 'Mẻ sẽ vượt sức chứa (' + num(after, 1) + '/' + num(cap) + ' kg tải).' : 'Kịp giờ giao · mẻ còn chỗ (' + num(after, 1) + '/' + num(cap) + ' kg tải).';
     const group = mates && c.fits ? `<div class="small" style="margin-top:4px">${icon('check', 'i')} Tự gom chung với ${mates} đơn cùng nguyên liệu, cùng vị trong mẻ này.</div>` : '';
     return `<div class="slotinfo ${tone}"><div class="row" style="gap:10px">${icon('flame', 'i')}<div class="grow"><b>${esc(c.label)}</b><div class="small">Bắt đầu ${esc(c.startAt.slice(11))} · xong khoảng ${esc(App.hmDay(c.readyAt))}</div></div></div><div class="small" style="margin-top:6px">${esc(msg)}</div>${group}</div>`;
   };

@@ -61,3 +61,8 @@ Mẻ = (ngày, ca). Vòng đời: (tự mở khi xếp đơn) Đã lên lịch �
 - Mẻ có phần cắt chờ xác lập: không có giờ xong, gợi ý ca sớm nhất còn chỗ (why = unknown).
 - Bảng giá: chỉ admin áp giá vào món (Actions.setPrice), nhân viên xem và tính. Giá cũ trên đơn đã lưu không đổi.
 - Ghi mẻ thử ở màn hướng dẫn lưu trên máy (chưa đồng bộ); dữ liệu mẻ thật nằm trong phiếu mẻ.
+
+## v5.1 — sức chứa tự điều chỉnh, giá suy
+- capInfo(): cap = mục tiêu (capKg) trong [capMin, capMax]. Tự nâng khi ≥ 2 mẻ QC đạt (không cookHeld) trong 60 ngày ở tải ≥ 90% mục tiêu; tự hạ khi có mẻ cookHeld tải ≥ 80% capMin. b.loadKg ghi lúc chốt mẻ; b.cookHeld ghi khi giữ mẻ ở bước đo chín.
+- Tải mẻ = Σ kg sống × hệ số chiếm chỗ (spaceOf). Gợi ý ca coi "đầy" khi tải mới + tải mẻ > cap.
+- PRICE_EST: 14 món suy giá; sell = ceil5(V ÷ (1 − biên trung vị)), fee = ceil5(C × hệ số phí trung vị) của 18 món gốc. Áp vào món một lần (priceV 2), không ghi đè giá admin đã sửa ở món gốc.

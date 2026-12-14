@@ -257,8 +257,8 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
 {
   const near1 = (a, b, t = 0.051) => Math.abs(a - b) <= t;
   const DOC = { m_bachi: [363.7, 455, 126.3, 1764], m_heoden: [344.5, 435, 120.5, 1753], m_vaimo: [246.5, 310, 78.5, 1490], m_heo_suon: [258.7, 325, 96.3, 1610], m_heo_changio: [193.5, 245, 71.5, 1891], m_xuong_heo: [135.1, 170, 39.9, 1056], m_bo_than: [366.6, 460, 128.4, 1869], m_nambo: [415.2, 520, 149.8, 2190], m_bo_suon: [367.6, 460, 127.4, 2018], m_xuong_bo: [123.9, 155, 41.1, 1214], m_de_dui: [380.1, 480, 129.9, 1980], m_de_dui_da: [353.2, 445, 131.8, 2402], m_be_dui_da: [358.6, 450, 136.4, 2563], m_ga_nguyen: [204.7, 260, 75.3, 1627], m_vit_nguyen: [200.6, 255, 74.4, 1875], m_ca_basa: [155.0, 195, 60.0, 1263], m_caloc: [251.0, 315, 84.0, 1374], m_cachem: [308.9, 390, 116.1, 1368] };
-  const miss = Data.PRICE_ROWS.filter(r => { const c = Data.costCalc({ Q: 35, Y: 1 - r.loss / 100, T: (r.T[0] + r.T[1]) / 2, P: r.P, G: r.G, sell: r.sell, fee: r.fee }); const d = DOC[r.pid]; return !(near1(c.V, d[0]) && c.floor20 === d[1] && near1(c.profitPerKg, d[2]) && Math.abs(c.profitFee - d[3]) <= 2); }).map(r => r.name);
-  ok('Bảng giá: 18 món tính lại khớp file (vốn/kg TP, sàn 20%, lãi/kg, lãi gia công mẻ 35 kg)', Data.PRICE_ROWS.length === 18 && !miss.length, miss.join(', '));
+  const miss = Data.PRICE_ROWS.filter(r => !r.est).filter(r => { const c = Data.costCalc({ Q: 35, Y: 1 - r.loss / 100, T: (r.T[0] + r.T[1]) / 2, P: r.P, G: r.G, sell: r.sell, fee: r.fee }); const d = DOC[r.pid]; return !(near1(c.V, d[0]) && c.floor20 === d[1] && near1(c.profitPerKg, d[2]) && Math.abs(c.profitFee - d[3]) <= 2); }).map(r => r.name);
+  ok('Bảng giá: 18 món tính lại khớp file (vốn/kg TP, sàn 20%, lãi/kg, lãi gia công mẻ 35 kg)', Data.PRICE_ROWS.filter(r => !r.est).length === 18 && !miss.length, miss.join(', '));
   const ex = Data.costCalc({ Q: 35, Y: 0.7, T: 5, P: 220, G: 18, sell: 490, fee: 85 }); const tot = Object.values(ex.cost).reduce((a, b) => a + b, 0);
   ok('Ví dụ ba chỉ đen 35 kg: TP 24,5 · tổng chi 8.911 · lãi bán 3.094 · gia công lãi 1.764', near1(ex.out, 24.5) && Math.round(tot) === 8911 && Math.round(ex.profitSell) === 3094 && Math.round(ex.profitFee) === 1764, [ex.out, tot, ex.profitSell, ex.profitFee].join(' / '));
   ok('Hao 35% → TP 22,75 kg, lãi bán 2.250,5', near1(Data.costCalc({ Q: 35, Y: 0.65, T: 5, P: 220, G: 18, sell: 490 }).profitSell, 2250.5));
@@ -269,5 +269,27 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
   ok('Món lấy giá bảng: ba chỉ 490.000/kg TP, gia công 85.000/kg NL; gà hết "chưa có giá"', Data.product('m_bachi').price === 490000 && Data.product('m_bachi').fee === 85000 && Data.product('m_ga_nguyen').price === 280000 && !Data.product('m_ga_nguyen').priceTBD);
   Data.role = 'staff'; ok('Nhân viên không đổi được giá', /admin/.test(thr(() => Actions.setPrice('m_bachi', 1, 1)))); Data.role = 'admin';
   Actions.setPrice('m_bachi', 495000, 90000); ok('Admin áp giá mới cho món', Data.product('m_bachi').price === 495000 && Data.product('m_bachi').fee === 90000);
+}
+
+/* v5.1 — Sức chứa 30–40 kg tự điều chỉnh + giá suy từ thị trường */
+{
+  ok('Sức chứa mặc định: mục tiêu 35, khung 30–40 kg, tự điều chỉnh', (() => { const c = Data.capInfo(); return c.cap === 35 && c.min === 30 && c.max === 40 && c.auto; })());
+  ok('Tải quy đổi: gà nguyên con ×1,3, xương ×0,9, thịt miếng ×1', Data.spaceOf(Data.product('m_ga_nguyen')) === 1.3 && Data.spaceOf(Data.product('m_xuong_heo')) === 0.9 && Data.spaceOf(Data.product('m_bachi')) === 1);
+  ok('Cài đặt sai thứ tự (tối thiểu > mục tiêu) bị chặn', /tối thiểu/.test(thr(() => Actions.savePlan({ capMin: 38, capKg: 35, capMax: 40 }))));
+  const mk = (day, load, held) => { Data.state.batches.push({ id: 'bcap' + day + load, name: 'x', day: Data.addDays(Data.today(), day), slot: 's1', startAt: Data.addDays(Data.today(), day) + 'T06:00', status: 'done', loadKg: load, cookHeld: held, history: [], flow: {} }); };
+  mk(-3, 34, false); mk(-2, 35.5, false);
+  ok('2 mẻ QC đạt ở ~35 kg → tự nâng thử 38 kg', Data.capInfo().cap === 38, Data.capInfo().why);
+  mk(-1, 37, true);
+  ok('Mẻ 37 kg bị giữ vì chưa đạt nhiệt tâm → tự hạ còn 34,5 kg', Data.capInfo().cap === 34.5, Data.capInfo().why);
+  Data.state.batches = Data.state.batches.filter(b => !/^bcap/.test(b.id));
+  Actions.savePlan({ capAuto: 0, capKg: 32 }); ok('Tắt tự điều chỉnh → dùng đúng số đặt tay', Data.capInfo().cap === 32);
+  Actions.savePlan({ capAuto: 1, capKg: 35 });
+  const sgF = Data.suggestSlot({ dueAt: Data.addDays(Data.today(), 4) + 'T18:00', lines: [{ productId: 'm_ga_nguyen', recipeId: 'r_sm01', gram: 30000, owner: 'MINE' }] });
+  ok('30 kg gà nguyên con = 39 kg tải → không nhét vào mẻ đã có hàng vượt 35', sgF && (sgF.load + sgF.kg <= 35 || sgF.why !== 'ok' || sgF.load === 0), sgF && (sgF.load + '+' + sgF.kg));
+  const est = Data.PRICE_ROWS.filter(r => r.est);
+  ok('14 món thiếu giá được suy (giá mua thị trường + biên/hệ số trung vị bảng gốc)', est.length === 14 && est.every(r => r.sell > 0 && r.fee > 0 && r.sell % 5 === 0 && r.fee % 5 === 0));
+  ok('Biên trung vị ~26%, hệ số phí ~2,4 × chi phí chế biến', Math.abs(Data.EST_RULE.margin - 0.262) < 0.01 && Math.abs(Data.EST_RULE.feeK - 2.45) < 0.05);
+  ok('Gà bổ bướm suy ra đúng giá gà nguyên con (cùng giá mua 120)', Data.priceRow('m_ga_bobuom').sell === 280);
+  ok('Không còn món thịt/cá nào "chưa có giá"', Data.state.products.filter(p => !p.archived && p.kind !== 'khac').every(p => p.price > 0 && !p.priceTBD), Data.state.products.filter(p => !p.archived && p.kind !== 'khac' && !(p.price > 0)).map(p => p.name).join(', '));
 }
 console.log(R.join('\n')); console.log(`\n${R.length - f}/${R.length} PASS`); process.exit(f ? 1 : 0);

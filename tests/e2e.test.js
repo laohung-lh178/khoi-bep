@@ -307,7 +307,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.click('.toast button'); await p.waitForTimeout(80);
   ok('Hoàn tác xoá khách', (await ev(p, (id) => !Data.customer(id).deleted, cid)));
   await go(p, 'recipe/r_sm03');
-  ok('Trang vị: ảnh lớn, mã, giá, gia vị cho 1 kg', !!(await p.$('.rhero img.rhero-img')) && (await p.textContent('.rhero .dcode')) === 'SM03' && (await p.$$('.ingc')).length >= 8 && (await p.textContent('.rprice')).includes('355.000'));
+  ok('Trang vị: ảnh lớn, mã, giá, gia vị cho 1 kg', !!(await p.$('.rhero img.rhero-img')) && (await p.textContent('.rhero .dcode')) === 'SM03' && (await p.$$('.ingc')).length >= 8 && (await p.textContent('.rprice')).includes('325.000'));
   ok('Phần chỉnh công thức gập sẵn', !(await p.isVisible('#rCode')));
   await p.evaluate(() => { const d = document.querySelector('details.editbox'); if (d) d.open = true; }); await p.waitForTimeout(60); await p.click('[data-act="rDup"]'); await p.waitForTimeout(150);
   const dup = await ev(p, () => App.cur.id);
@@ -365,7 +365,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.click('[data-act="kTab"][data-k="cuts"]'); await p.waitForTimeout(100);
   ok('Hồ sơ phần cắt: đủ 27 hồ sơ, tách nhiệt khoang / ngưỡng an toàn', (await p.$$('.cutcard')).length === (await ev(p, () => Data.CUTS.length)) && /Ngưỡng an toàn/.test(await p.textContent('main')));
   await p.click('[data-act="kTab"][data-k="price"]'); await p.waitForTimeout(150);
-  ok('Bảng giá: 18 món, đơn vị nghìn đồng', (await p.$$('.cutcard')).length === 18 && /nghìn đồng/.test(await p.textContent('main')));
+  ok('Bảng giá: 18 món theo file + 14 món suy từ thị trường, đơn vị nghìn đồng', (await p.$$('.cutcard')).length === 32 && (await p.$$('.cutcard .pill.p-info')).length === 14 && /nghìn đồng/.test(await p.textContent('main')));
   const pcOut = async () => p.textContent('[data-pcout]');
   ok('Máy tính mặc định ba chỉ đen 35 kg: TP 24,5 kg, giá vốn 363,7, lãi bán 3.094', /24,5 kg/.test(await pcOut()) && /363,7/.test(await pcOut()) && /3\.094/.test(await pcOut()), (await pcOut()).slice(0, 200));
   await p.click('[data-act="pcQ"][data-v="5"]'); await p.waitForTimeout(120);
@@ -423,10 +423,10 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Mất mạng: vẫn lưu đơn trên máy, báo chưa gửi được', ['offline', 'error'].includes(await ev(B, () => Sync.state.status)) && (await ev(B, () => Data.state.orders[0].lines[0].gram)) === 500, JSON.stringify(await ev(B, () => [Sync.state.status, Sync.state.error, Data.state.orders[0].lines[0].gram])));
   await B.context().setOffline(false); SRV.down = false; await ev(B, () => Sync.syncNow()); await ev(A, () => Sync.syncNow());
   ok('Có mạng lại: tự gửi, máy A nhận đơn làm lúc mất mạng', (await ev(A, () => Data.state.orders.some(o => o.customerId === 'c_hanh' && o.lines[0].gram === 500))));
-  await ev(B, () => Actions.savePlan({ capKg: 99 })).catch(() => {});
-  await ev(A, async () => { Data.role = 'admin'; Actions.savePlan({ capKg: 20 }); await Sync.syncNow(); }); await ev(B, () => Sync.syncNow());
-  ok('Admin đổi sức chứa mẻ → nhân viên nhận cài đặt mới', (await ev(B, () => Data.plan().capKg)) === 20);
-  ok('Nhân viên không đẩy được cài đặt mẻ lên máy chủ', SRV.items.get('meta|settings').data.capKg === 20);
+  await ev(B, () => Actions.savePlan({ capKg: 39 })).catch(() => {});
+  await ev(A, async () => { Data.role = 'admin'; Actions.savePlan({ capKg: 38 }); await Sync.syncNow(); }); await ev(B, () => Sync.syncNow());
+  ok('Admin đổi sức chứa mẻ → nhân viên nhận cài đặt mới', (await ev(B, () => Data.plan().capKg)) === 38);
+  ok('Nhân viên không đẩy được cài đặt mẻ lên máy chủ', SRV.items.get('meta|settings').data.capKg === 38);
   await ev(A, (id) => Actions.deleteOrder(id), oid); await ev(A, () => Sync.syncNow()); await ev(B, () => Sync.syncNow());
   ok('Xoá đơn ở máy A → máy B cũng ẩn đơn', await ev(B, (id) => Data.order(id).deleted === true, oid));
   ok('Thanh trạng thái hiện "Đã đồng bộ"', (await A.textContent('[data-sync]')).includes('Đã đồng bộ'));

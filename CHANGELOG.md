@@ -1,4 +1,7 @@
 # CHANGELOG
+## 5.1.0 — 14/12/2026
+- **Sức chứa 30–40 kg, tự điều chỉnh**: mục tiêu 35 kg, khung 30–40 kg. Xếp mẻ theo **tải quy đổi** (gà/vịt nguyên con ×1,3; gà bổ bướm, chân giò ×1,15; đùi/chân nguyên khối ×1,2; xương ×0,9). Có ≥ 2 mẻ QC đạt ở ≥ 90% mục tiêu thì nâng thử thêm 2,5 kg (tối đa 40); mẻ nặng (≥ 24 kg) bị giữ vì chưa đạt nhiệt tâm thì hạ xuống dưới tải đó 2,5 kg (tối thiểu 30). Tắt được trong Cài đặt mẻ.
+- **Đủ giá cho mọi món**: 14 món file giá chưa có được suy giá — giá mua từ giá bán lẻ thị trường hoặc dòng gần nhất; giá bán và phí gia công theo biên lãi trung vị (~26%) và hệ số phí trung vị (~2,45 × chi phí chế biến) của 18 món gốc. Đánh dấu "Suy từ thị trường" trong Bảng giá, kèm ghi chú nguồn.
 ## 5.0.0 — 14/12/2026
 - **SOP ướp theo phần cắt**: 6 vị SM01–SM06 dùng chung thịt & cá; tách riêng 27 hồ sơ loài/phần cắt (gà, vịt, heo nhà, bê, bò, dê, cá) gồm có xương hay không, khung ướp mát, nhiệt khoang, khung giờ xông thử, điểm đo bắt buộc, ngưỡng an toàn (gà/vịt 74°C; heo nhà, bê, bò, dê nguyên miếng 63°C + nghỉ 3 phút; cá 63°C), mục tiêu kết cấu. Heo đen lai chưa phân loại giữ 74°C.
 - Chân bê, chân dê nguyên khối và đùi bê/dê nguyên da: giờ xông **"Chờ xác lập bằng mẻ thử"** — không mượn giờ của phần cắt khác, app không bịa giờ xong.
