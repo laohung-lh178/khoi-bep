@@ -1,4 +1,11 @@
 # CHANGELOG
+## 5.2.0 — 16/12/2026
+- **Sốt chấm "Ba Chấm Nhà" SC01–SC03** (Menu → Sốt chấm): SC01 Mật Rừng, SC02 Chấm Rừng, SC03 Quýt Khói. Dữ liệu lấy nguyên văn khối JSON của file Bep_Khoi_Nha_3_Sot_Cham (js/sauce.js), nhập theo mã nên chạy lại không trùng. Bản thử vị, chưa xác lập hạn sử dụng.
+- Chọn một hay nhiều vị; mỗi vị nhập theo khối lượng sốt (g/kg, nhận 0,75 và 0.75) hoặc số hũ × gam mỗi hũ (gợi ý 15/30/40/50/100 g, có tùy chỉnh). Chặn ô trống, số 0, số âm, số không hữu hạn, số hũ lẻ.
+- Phiếu cân: gam cần cân = gam gốc × gam mục tiêu ÷ 100, tính bằng số gốc, hiện tối đa 3 chữ số thập phân, không làm tròn về 0; cảnh báo lượng nhỏ hơn độ chia cân (0,01 / 0,1 / 1 g).
+- Nhiều vị: phiếu cân riêng từng vị + danh sách mua chung cộng theo tên trùng khớp. Thời gian pha không nhân theo khối lượng.
+- Thực thu sau pha → số hũ đầy và số gam dư. Chỉ SC03 có bước bù nước bay hơi (cân trong nồi đã trừ bì). Không tự bù hao hụt do bám dụng cụ.
+- Dữ liệu và chức năng ướp thịt giữ nguyên. Kiểm thử mới: tests/sauce.test.js, tests/sauce.e2e.test.js.
 ## 5.1.0 — 14/12/2026
 - **Sức chứa 30–40 kg, tự điều chỉnh**: mục tiêu 35 kg, khung 30–40 kg. Xếp mẻ theo **tải quy đổi** (gà/vịt nguyên con ×1,3; gà bổ bướm, chân giò ×1,15; đùi/chân nguyên khối ×1,2; xương ×0,9). Có ≥ 2 mẻ QC đạt ở ≥ 90% mục tiêu thì nâng thử thêm 2,5 kg (tối đa 40); mẻ nặng (≥ 24 kg) bị giữ vì chưa đạt nhiệt tâm thì hạ xuống dưới tải đó 2,5 kg (tối thiểu 30). Tắt được trong Cài đặt mẻ.
 - **Đủ giá cho mọi món**: 14 món file giá chưa có được suy giá — giá mua từ giá bán lẻ thị trường hoặc dòng gần nhất; giá bán và phí gia công theo biên lãi trung vị (~26%) và hệ số phí trung vị (~2,45 × chi phí chế biến) của 18 món gốc. Đánh dấu "Suy từ thị trường" trong Bảng giá, kèm ghi chú nguồn.

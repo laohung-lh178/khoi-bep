@@ -688,3 +688,14 @@ table.t td:first-child { min-width: 6.5em; }
 .gfig figcaption { font-size: 13.5px; margin-top: 8px; line-height: 1.45; }
 .tri > span.warnbox { background: var(--warn-soft); color: var(--warn); }
 .cutcard .tri { margin-top: 10px; }
+/* Sốt chấm SC01–SC03 */
+.scpick { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr)); }
+.scopt { display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 14px 16px; cursor: pointer; min-height: 44px; color: inherit; font: inherit; }
+.scopt:hover { border-color: var(--color-primary, var(--ember2)); }
+.scopt.on { border-color: var(--color-primary, var(--ink)); box-shadow: inset 0 0 0 1.5px var(--color-primary, var(--ink)); }
+.scopt .code { color: var(--color-primary, var(--ink)); } .scopt .scname { font-size: 18px; }
+.scopt svg { width: 20px; height: 20px; color: var(--color-primary, var(--ink)); }
+.scsteps { margin: 8px 0 6px; padding-left: 1.4em; display: grid; gap: 6px; }
+.scdet { margin-top: 14px; } .scdet summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.scbox { margin-top: 14px; padding: 14px; border-radius: 16px; background: var(--sunk); display: grid; gap: 2px; }
+tr.scsmall td:last-child { color: var(--warn); }

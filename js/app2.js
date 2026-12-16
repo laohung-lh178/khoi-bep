@@ -309,8 +309,8 @@
   const ks = App.st.kitchen = { tab: 'recipes', q: '' };
   const cc = App.st.calc = { recipeId: 'r_sm01', kgText: '1', basis: 'prepped', level: 100 };
   screens.kitchen = function () {
-    const T = [['recipes', 'Menu 6 vị'], ['calc', 'Tính gia vị'], ['guide', 'Ướp nguyên phần'], ['cuts', 'Hồ sơ phần cắt'], ['price', 'Bảng giá'], ['flow', 'Quy trình'], ['ingredients', 'Gia vị'], ['products', 'Nguyên liệu chính'], ['customers', 'Khách hàng'], ['data', 'Dữ liệu']];
-    const body = { price: priceTab, guide: guideTab, cuts: cutsTab, calc: calcTab, flow: flowTab, recipes: recipesTab, ingredients: ingTab, products: prodTab, customers: custTab, data: dataTab }[ks.tab]();
+    const T = [['recipes', 'Menu 6 vị'], ['calc', 'Tính gia vị'], ['sauce', 'Sốt chấm'], ['guide', 'Ướp nguyên phần'], ['cuts', 'Hồ sơ phần cắt'], ['price', 'Bảng giá'], ['flow', 'Quy trình'], ['ingredients', 'Gia vị'], ['products', 'Nguyên liệu chính'], ['customers', 'Khách hàng'], ['data', 'Dữ liệu']];
+    const body = { sauce: () => App.sauceTab(), price: priceTab, guide: guideTab, cuts: cutsTab, calc: calcTab, flow: flowTab, recipes: recipesTab, ingredients: ingTab, products: prodTab, customers: custTab, data: dataTab }[ks.tab]();
     return App.top('Menu & công thức', 'Sáu vị xông khói hương rừng. Chọn vị theo mã, app tự rã gia vị.', '', '', 'HƯƠNG RỪNG · KHÓI SỒI') +
       `<div class="seg" style="margin-bottom:16px" role="tablist">${T.map(([k, n]) => `<button role="tab" aria-selected="${ks.tab === k}" class="${ks.tab === k ? 'on' : ''}" data-act="kTab" data-k="${k}">${n}</button>`).join('')}</div>${body}`;
   };
@@ -478,7 +478,7 @@
       <div class="acts"><a class="btn" href="#/recipe/${rc.id}">${icon('book')}Xem / sửa công thức</a><button class="btn pri" data-act="ccOrder">${icon('doc')}Lên đơn theo mã này</button></div>`;
   }
   function layersCard(rc) { const L = rc.layers || {}; if (!(L.dau || L.giua || L.nen || L.hau)) return ''; return `<div class="card"><h3>Bốn tầng vị</h3><div class="sum">${[['dau', 'Hương đầu'], ['giua', 'Hương giữa'], ['nen', 'Hương nền'], ['hau', 'Hậu vị']].filter(([k]) => L[k]).map(([k, n]) => `<div style="display:grid;gap:2px;justify-content:stretch"><b>${n}</b><span class="muted small">${esc(L[k])}</span></div>`).join('')}</div></div>`; }
-  App.after.kitchen = () => { if (ks.tab === 'calc') ccRender(); if (ks.tab === 'guide') gCalc(); if (ks.tab === 'price') pcRender(); };
+  App.after.kitchen = () => { if (ks.tab === 'calc') ccRender(); if (ks.tab === 'sauce') App.sauceRender(); if (ks.tab === 'guide') gCalc(); if (ks.tab === 'price') pcRender(); };
   ACT.ccRec = (el) => { cc.recipeId = el.dataset.id; document.querySelectorAll('[data-act="ccRec"]').forEach(x => { x.classList.toggle('on', x === el); x.setAttribute('aria-pressed', x === el); }); ccRender(); };
   ACT.ccBasis = (el) => { cc.basis = el.dataset.v; el.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === el)); ccRender(); };
   INP.ccKg = (el) => { cc.kgText = el.value; ccRender(); };
