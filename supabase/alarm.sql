@@ -91,4 +91,5 @@ grant execute on function public.kb_vapid(), public.kb_push_sub(text, jsonb, tex
 
 -- Lịch chạy (cần pg_cron, pg_net): mỗi phút, chỉ gọi hàm khi có mốc tới hạn
 -- create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions;
--- select cron.schedule('kb-alarm', '* * * * *', $$ select net.http_post(url := 'https://wcpqfcqceewybftiedcb.supabase.co/functions/v1/kb-alarm', headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 20000) where khoibep.alarm_due_exists() $$);
+-- khoibep.alarm_kick() gọi net.http_post tới /functions/v1/kb-alarm kèm khoá anon công khai (hàm bật verify_jwt).
+-- select cron.schedule('kb-alarm', '* * * * *', $$ select khoibep.alarm_kick() where khoibep.alarm_due_exists() $$);
