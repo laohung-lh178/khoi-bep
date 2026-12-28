@@ -733,3 +733,28 @@ input[type="datetime-local"].input { min-width: 0; max-width: 100%; width: 100%;
 .field { min-width: 0; }
 .flowrow > div { min-width: 0; } .flowrow b { overflow-wrap: anywhere; }
 .flowrow.tflow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5em), 1fr)); } .flowrow.tflow b { font-size: 1.05em; }
+/* 5.4.0: chuông báo từng mốc */
+.alarmov { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 16px; background: rgba(40, 10, 8, .72); backdrop-filter: blur(3px); animation: alfade .2s ease; }
+.alarmbox { width: min(100%, 440px); background: var(--surface, #fff); border-radius: 24px; padding: 24px 20px 20px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.alarmbox h2 { margin: 6px 0 8px; font-size: 1.6em; line-height: 1.2; overflow-wrap: anywhere; }
+.alarmbox p { margin: 0 0 16px; color: var(--ink2, #444); }
+.abell { width: 72px; height: 72px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: var(--color-primary, #8f1d16); color: #fff; animation: alring 1.2s ease-in-out infinite; }
+.abell svg { width: 38px; height: 38px; }
+.alwhen { font-weight: 700; color: var(--bad, #b3261e); }
+.alsnz { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; margin-top: 12px; }
+.alsnz .btn { min-height: 44px; }
+@keyframes alring { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(14deg); } 20% { transform: rotate(-12deg); } 30% { transform: rotate(9deg); } 40% { transform: rotate(-6deg); } 50% { transform: rotate(0); } }
+@keyframes alfade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .abell, .alarmov { animation: none; } }
+body.ringing { overflow: hidden; }
+.alist { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.alist li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 6px 10px; border-radius: 10px; background: var(--surface2); }
+.alist li b { font-variant-numeric: tabular-nums; min-width: 3em; }
+.alist li.due { background: #fde8e6; } .alist li.due b { color: var(--bad); }
+.alist .grow { flex: 1 1 10em; min-width: 0; }
+.alset { display: grid; gap: 10px; margin-top: 8px; }
+.alrow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.alrow > span:first-child { font-weight: 600; min-width: 6.5em; }
+.chk { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.chk input { width: 20px; height: 20px; }
+.alseg { display: flex; flex-wrap: wrap; gap: 6px; } .alseg .btn { min-height: 40px; }

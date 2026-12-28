@@ -26,6 +26,8 @@ node tests/sauce.test.js          # sốt chấm SC01–SC03
 node tests/sauce.e2e.test.js      # sốt chấm chạy thật (cần Playwright)
 node tests/smoke.test.js          # Xông thử 1 kg: tính, lịch, phiếu mẻ thử
 node tests/smoke.e2e.test.js      # Xông thử chạy thật (cần Playwright)
+node tests/alarm.e2e.test.js      # chuông báo từng mốc chạy thật (cần Playwright)
+node tests/webpush.test.mjs       # mã hoá thông báo đẩy theo RFC 8291
 node tests/e2e.test.js            # 100 kiểm thử chạy thật (cần Playwright)
 ```
 Đưa nguyên thư mục lên Netlify / Vercel / GitHub Pages (HTTPS) để cài lên điện thoại.

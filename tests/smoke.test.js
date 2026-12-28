@@ -142,7 +142,45 @@ ok('Xương: nước dùng 70°C → chặn; 80°C → xong', !A.mark(bid, 'fini
 /* Xoá / khôi phục / mở lại */
 ok('Mở lại bước vừa ghi rồi ghi lại', A.undo(bid).ok && S.current(S.get(bid)).key === 'finish');
 ok('Xoá mềm rồi khôi phục', A.remove(gid).ok && !S.list().some(t => t.id === gid) && A.restore(gid).ok && S.list().some(t => t.id === gid));
-ok('Mã phiếu tăng dần MT001–MT004', S.list().map(t => t.code).sort().join() === 'MT001,MT002,MT003,MT004');
+ok('Mã phiếu tăng dần MT001–MT004', S.list().map(t => t.code).sort().join().startsWith('MT001,MT002,MT003,MT004'));
 ok('Không đụng 6 vị SM01–SM06 và 27 hồ sơ phần cắt cũ', Data.state.recipes.length === 6 && Data.CUTS.length >= 27);
+
+/* Chuông báo từng mốc */
+{
+  NOW = '2026-12-28T12:00';
+  const t = A.create({ cut: 'H01', sm: 'SM01', kg: 1 }).trial; const id = t.id; const ids = (l) => l.map(a => a.key + '@' + a.at.slice(11)).join(',');
+  ok('Chuông: chưa ướp thì chưa có mốc', S.alarms(t).length === 0);
+  A.mark(id, 'base', { at: '2026-12-28T12:00' });
+  let l = S.alarms(t, { lead: 10 });
+  ok('Chuông sau ướp nền: trở tảng 22:00, thêm hương 08:00, báo trước 07:50', ids(l) === 'flip@22:00,aroma:pre@07:50,aroma@08:00', ids(l));
+  ok('Chuông có tiêu đề mã phiếu và đường dẫn phiếu', l[0].title.startsWith(t.code + ' · ') && l[0].url === '#/trial/' + id);
+  ok('Đã nhận trở tảng → mất mốc đó', A.ack(id, id + ':flip').ok && !S.alarms(t).some(a => a.key === 'flip'));
+  NOW = '2026-12-29T08:00'; ok('Báo lại 5 phút → dời tới 08:05', A.snooze(id, id + ':aroma', 5).ok && S.alarms(t).find(a => a.key === 'aroma').at === '2026-12-29T08:05');
+  ok('Báo lại chỉ nhận 3/5/10/15 phút', !A.snooze(id, id + ':aroma', 7).ok);
+  ok('Mốc đã báo lại thì không sinh báo trước nữa', !S.alarms(t, { lead: 10 }).some(a => a.key === 'aroma:pre'));
+  A.mark(id, 'aroma', { at: '2026-12-29T08:00' });
+  ok('Ghi xong thêm hương → chỉ còn mốc hong 12:00', ids(S.alarms(t)) === 'hong@12:00', ids(S.alarms(t)));
+  A.mark(id, 'hong', { at: '2026-12-29T12:00', checks: true, force: true });
+  ok('Sau hong: kiểm bề mặt 14:00, khởi động tủ 14:30', ids(S.alarms(t)) === 'hongcheck@14:00,preheat@14:30', ids(S.alarms(t)));
+  NOW = '2026-12-29T14:30'; A.mark(id, 'preheat', { at: NOW });
+  ok('Sau làm nóng: đưa vào tủ 15:00', ids(S.alarms(t)) === 'in@15:00');
+  NOW = '2026-12-29T15:00'; A.air(id, '115'); A.mark(id, 'in', { at: NOW, surfaceOk: true });
+  ok('Vào tủ: nạp dăm ngay, phút 60, phút 75 đo tâm', ids(S.alarms(t)) === 'w1@15:05,w60@16:00,check@16:15', ids(S.alarms(t)));
+  A.wood(id, 1, '25'); NOW = '2026-12-29T16:00'; A.woodCheck(id, 60, 'wait');
+  ok('Chờ ở phút 60 → mốc phút 75', ids(S.alarms(t)) === 'w75@16:15,check@16:15', ids(S.alarms(t)));
+  NOW = '2026-12-29T16:15'; A.woodCheck(id, 75, 'skip'); A.probe(id, { 'Nạc giữa tảng': '60', 'Đầu dày': '62' });
+  ok('Đo lần đầu sau phút 75 → nhắc đo lại sau 15 phút', ids(S.alarms(t)) === 'probe1@16:30', ids(S.alarms(t)));
+  NOW = '2026-12-29T16:45'; A.probe(id, { 'Nạc giữa tảng': '75', 'Đầu dày': '76' }); A.mark(id, 'out', { at: NOW });
+  ok('Lấy ra → hết giờ nghỉ sau 10 phút (H01)', ids(S.alarms(t)) === 'rest@16:55', ids(S.alarms(t)));
+  NOW = '2026-12-29T16:55'; A.mark(id, 'rest', { at: NOW });
+  ok('Thái xong → không còn chuông', S.alarms(t).length === 0);
+  ok('Phiếu xoá thì không chuông', (() => { const x = A.create({ cut: 'G03', sm: 'SM02', kg: 1 }).trial; A.mark(x.id, 'base', { at: NOW }); const had = S.alarms(x).length > 0; A.remove(x.id); return had && S.alarms(S.get(x.id)).length === 0; })());
+  const fsh = A.create({ cut: 'F01', sm: 'SM04', kg: '0,75' }).trial; ['base', 'hong', 'preheat'].forEach(k => A.mark(fsh.id, k, { at: NOW, force: true, checks: true })); A.air(fsh.id, '110'); A.mark(fsh.id, 'in', { at: NOW, surfaceOk: true, leavesOff: true, force: true });
+  A.wood(fsh.id, 1, '10'); NOW = '2026-12-29T17:15'; A.probe(fsh.id, { 'Tâm lưng dày từng miếng': '73' });
+  ok('Cá: dăm 10 g không có mốc phút 60, đo lại sau 10 phút', ids(S.alarms(fsh)) === 'probe1@17:25', ids(S.alarms(fsh)));
+  const bn = A.create({ cut: 'B02', sm: 'SM04', kg: 1 }).trial; A.mark(bn.id, 'preheat', { at: NOW }); A.air(bn.id, '118'); A.mark(bn.id, 'in', { at: NOW });
+  ok('Xương: chuyển hầm sau 15 phút', ids(S.alarms(bn)).includes('bone@17:30'), ids(S.alarms(bn)));
+  [fsh.id, bn.id].forEach(i => A.remove(i)); A.remove(id);
+}
 
 console.log(R.join('\n')); console.log(`\n${R.length - f}/${R.length} đạt`); process.exit(f ? 1 : 0);

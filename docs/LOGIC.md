@@ -75,3 +75,12 @@ Mẻ = (ngày, ca). Vòng đời: (tự mở khi xếp đơn) Đã lên lịch �
 
 Vòng đời: base → (H01: aroma) → hong → preheat → in (phút 0) → out → rest (cá không có) → finish (ăn / làm lạnh / hầm) → review → Đã xong. Xương: preheat → in → out → finish → review.
 Chặn cứng: sai thứ tự; hong thiếu 3 mục kiểm; vào tủ thiếu nhiệt ngang vỉ 108–120°C hoặc mặt chưa ráo/lá chưa gỡ; tiếp dăm trước phút 60, thiếu 4 điều kiện, quá dự phòng, lần thứ hai; lấy ra khi chưa đủ điểm đo/chưa đạt ngưỡng; nghỉ < 3 phút; xương chưa sẵn nồi. Cảnh báo (cho làm tiếp sau khi xác nhận): sớm hơn khung giờ, dưới mục tiêu kết cấu, nghỉ H01 < 10 phút. Làm lạnh quá mốc → ghi coolHold.
+
+## v5.4 — Chuông báo (js/alarm.js, Smoke.alarms, supabase/functions/kb-alarm)
+| Đối tượng | Tạo | Xem | Sửa | Xoá | Ai |
+|---|---|---|---|---|---|
+| Mốc chuông | Tự sinh từ bước hiện tại của phiếu | Thẻ "Chuông báo từng mốc" | Báo lại 3–15 phút (t.snooze) | Đã nhận (t.ack) hoặc ghi xong bước | Mọi người đã đăng nhập |
+| Máy nhận thông báo (push_subs) | "Bật thông báo trên máy này" | — | Đăng ký lại tự cập nhật | "Tắt trên máy này"; máy chủ xoá khi endpoint hết hạn (404/410) hoặc lỗi 50 lần | Mỗi máy tự bật/tắt |
+
+Vòng đời mốc: chờ → tới giờ (đổ chuông, gửi đẩy lần 1) → nhắc lại mỗi 2 phút (tối đa 8 lần đẩy, app kêu liên tục) → Đã nhận / Báo lại / ghi xong bước → hết. Quá 3 giờ: không kêu. Máy chủ xoá mốc cũ hơn 2 ngày.
+Máy chủ: pg_cron mỗi phút gọi hàm kb-alarm chỉ khi khoibep.alarm_due_exists(). Hàm nhận mốc bằng kb_srv_claim (đánh dấu đã gửi trong cùng câu lệnh, không gửi trùng), mã hoá RFC 8291 và ký VAPID ES256. Khoá VAPID sinh trên máy chủ, khoá riêng không rời cơ sở dữ liệu.

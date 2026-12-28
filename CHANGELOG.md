@@ -1,4 +1,11 @@
 # CHANGELOG
+## 5.4.0 — 28/12/2026
+- **Chuông báo từng mốc** cho phiếu Xông thử: trở tảng, thêm hương, chuyển hong, kiểm bề mặt, khởi động tủ, đưa vào tủ, nạp dăm (nếu quên sau 5 phút), phút 60 / 75 xem dăm, đo nhiệt tâm và đo lại (15 phút, cá 10 phút), hết giờ nghỉ, chuyển xương sang hầm.
+- Tới giờ: màn báo toàn màn hình, kêu và rung liên tục, tiêu đề tab nhấp nháy, thông báo hệ thống giữ trên màn hình tới khi bấm "Đã nhận". "Báo lại" 3/5/10/15 phút. Báo trước 0/5/10/15 phút (một thông báo nhẹ). Nhiều phiếu cùng tới giờ thì báo lần lượt.
+- Đã nhận / báo lại lưu vào phiếu nên mọi máy cùng biết. Ghi xong bước thì chuông của bước đó tự tắt. Quá 3 giờ thì không đổ chuông nữa.
+- **Thông báo đẩy khi app đã tắt**: bật trên từng máy (Android, máy tính; iPhone cần "Thêm vào MH chính", iOS 16.4+). Máy chủ gửi mỗi 2 phút, tối đa 8 lần cho mỗi mốc, tới mọi máy đã bật. Mã hoá Web Push tự viết bằng WebCrypto, kiểm theo véc-tơ chuẩn RFC 8291.
+- Tuỳ chọn Kêu, Rung, Giữ màn hình sáng khi có mẻ chạy, nút Thử chuông.
+- Kiểm thử mới: tests/webpush.test.mjs, tests/alarm.e2e.test.js; smoke.test thêm 18 kiểm tra mốc chuông.
 ## 5.3.0 — 28/12/2026
 - **Xông thử 1 kg** (mục mới trên thanh bên, nút ở Hôm nay): quy trình ướp lạnh, hong lạnh, xông sồi, nghỉ thịt theo file tổng hợp 27/12/2026. Là bộ thử riêng; 6 vị SM01–SM06, 27 hồ sơ phần cắt, mẻ bán và đơn hàng giữ nguyên.
 - **Tính & lên lịch**: 31 quy cách, 5 nền N/X/F/C/B, 4 hướng vị SM01–SM04 với hệ số hương theo nền, độ cay 0/0,5/1/1,5. Gia vị theo kg thực, H01 tách lần 1 (muối, đường, mắm) và lần 2 (tỏi, hành + hương). Dăm sồi tách lượt đầu và dự phòng (≤25 g không dự phòng; 30 = 20+10; 35 = 25+10; 40 = 25+15). Lịch thao tác từ giờ bắt đầu ướp tới giờ lấy ra dự kiến, báo khi giờ ướp, hong ngoài khung.

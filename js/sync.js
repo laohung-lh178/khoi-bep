@@ -130,7 +130,7 @@
   function schedule() { if (!enabled || !Data.role) return; clearTimeout(tPush); tPush = setTimeout(syncNow, PUSH_DELAY); setStatus(S.status === 'off' ? 'off' : 'pending'); }
 
   const Sync = window.Sync = {
-    enabled, state: S, syncNow, onStatus: (f) => listeners.push(f),
+    enabled, state: S, syncNow, onStatus: (f) => listeners.push(f), rpc, pin,
     setPin(p) { try { ls().setItem(PKEY, p); } catch (e) { /* bỏ qua */ } },
     clearPin() { try { ls().removeItem(PKEY); } catch (e) { /* bỏ qua */ } },
     /** Kiểm mã trên máy chủ (khi có mạng). Trả 'admin' | 'staff' | null; lỗi mạng trả undefined. */

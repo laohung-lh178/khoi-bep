@@ -256,6 +256,50 @@
     }
   }
 
+  /* ---------- Chuông báo từng mốc ----------
+     Mỗi mốc có id cố định (phiếu:mốc) để mọi máy và máy chủ cùng nhận ra. Bấm "Đã nhận" ghi t.ack[id];
+     "Báo lại" ghi t.snooze[id] = giờ mới. Mốc của bước đã ghi xong tự biến mất. */
+  const NOPRE = ['w1', 'probe', 'rest', 'flip', 'hongcheck'];
+  function alarms(t, opts = {}) {
+    if (!t || t.deleted) return [];
+    const c = cut(t.cut); if (!c) return [];
+    const cu = current(t); if (cu.key === 'done') return [];
+    const ts = t.ts || {}; const p = t.plan || defaultPlan(t.cut); const ack = t.ack || {}; const sn = t.snooze || {};
+    const out = []; const at = (b, m) => b ? addM(b, m) : null;
+    const add = (key, when, title, body) => { if (!when) return; const id = t.id + ':' + key; if (ack[id]) return; out.push({ id, key, at: sn[id] && sn[id] > when ? sn[id] : when, title: t.code + ' · ' + title, body, url: '#/trial/' + t.id, snoozed: !!(sn[id] && sn[id] > when) }); };
+    switch (cu.key) {
+      case 'aroma':
+        if (p.baseMin >= 4 * H) add('flip', at(ts.base, Math.round(p.baseMin / 2)), 'Trở tảng', 'Trở tảng một lần trong hộp, đậy lại, cất lạnh ngay.');
+        add('aroma', at(ts.base, p.baseMin), 'Thêm hương', 'Đã ướp nền ' + fmtM(p.baseMin) + '. Thêm tỏi, hành và phần hương.');
+        break;
+      case 'hong': add('hong', at(c.twoStage ? ts.aroma : ts.base, c.twoStage ? p.aromaMin : p.baseMin), 'Chuyển sang hong lạnh', 'Lấy khỏi hộp, đặt lên vỉ kê cao, gỡ lá cứng.'); break;
+      case 'preheat':
+        if (c.base === 'B') break;
+        if (p.hongMin >= 2 * H) add('hongcheck', at(ts.hong, 2 * H), 'Kiểm bề mặt', 'Hong được 2 giờ: xem mặt thịt đã se chưa, chấm chỗ đọng nước.');
+        add('preheat', at(ts.hong, p.hongMin - 30), 'Khởi động tủ', 'Bật tủ ' + (t.setC || c.setC) + '°C, đo nhiệt ngang vỉ. Thịt vẫn trong ngăn mát.');
+        break;
+      case 'in': if (c.base !== 'B') add('in', at(ts.hong, p.hongMin), 'Đưa vào tủ', 'Nhiệt ngang vỉ 108–120°C và mặt thịt ráo thì đưa vào, nạp dăm lượt đầu.'); break;
+      case 'out': {
+        if (c.base === 'B') { add('bone', at(ts.in, c.run[0]), 'Chuyển xương sang hầm', 'Đủ ' + c.run[0] + ' phút lấy hương. Chuyển ngay vào nồi đang sôi.'); break; }
+        const ws = woodState(t);
+        if (!ws.first) add('w1', at(ts.in, 5), 'Nạp dăm lượt đầu', 'Đã vào tủ 5 phút mà chưa ghi nạp dăm. Nạp ' + ws.first_g + ' g trước phút 10.');
+        if (ws.reserve > 0 && !ws.second && !ws.closed) {
+          if (!t.check60) add('w60', at(ts.in, 60), 'Phút 60 · xem dăm', 'Đọc nhiệt tâm, xem khói. Đủ 4 điều kiện thì tiếp tối đa ' + ws.reserve + ' g.');
+          else if (t.check60 === 'wait' && !t.check75) add('w75', at(ts.in, 75), 'Phút 75 · kiểm dăm lần cuối', 'Tiếp dăm nếu đủ điều kiện, không thì bỏ lượt hai.');
+        }
+        const pr = (t.probes || []).filter(x => x.at >= ts.in).map(x => x.at).sort(); const lastP = pr[pr.length - 1];
+        if (lastP && mins(ts.in, lastP) >= c.checkFrom) add('probe' + pr.length, at(lastP, c.safety === 'fish' ? 10 : 15), 'Đo lại nhiệt tâm', 'Đo ' + c.probes.length + ' điểm, lấy số thấp nhất.');
+        else add('check', at(ts.in, c.checkFrom), 'Phút ' + c.checkFrom + ' · đo nhiệt tâm', 'Bắt đầu kiểm tra chéo ' + c.probes.length + ' điểm.');
+        break;
+      }
+      case 'rest': { const S = SAFETY[c.safety]; const r = c.code === 'H01' ? 10 : Math.max(S.restMin, c.safety === 'poultry' ? 5 : 3); add('rest', at(ts.out, r), 'Hết giờ nghỉ', 'Thái ngang thớ hoặc chia khay nông làm lạnh.'); break; }
+      default: break;
+    }
+    const lead = Number(opts.lead) || 0;
+    if (lead > 0) out.slice().forEach(a => { if (!NOPRE.some(k => a.key.startsWith(k)) && !a.snoozed && !ack[a.id + ':pre']) out.push({ ...a, id: a.id + ':pre', key: a.key + ':pre', at: addM(a.at, -lead), pre: true, title: 'Còn ' + lead + ' phút · ' + a.title }); });
+    return out.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+  }
+
   /* ---------- Trạng thái & hành động (dùng Data.state, đồng bộ loại "trials") ---------- */
   let clockFn = null;
   const nowLocal = () => clockFn ? clockFn() : (root.Data ? root.Data.nowLocal() : new Date().toISOString().slice(0, 16));
@@ -416,6 +460,17 @@
       t.sense = sc; t.yieldKg = y; t.yieldPct = y ? Math.round(1000 * y / t.kg) / 10 : null; t.lesson = r.lesson || t.lesson || '';
       t.updatedAt = nowLocal(); save(); return { ok: true };
     },
+    /** Đã nhận chuông: ghi cho mọi máy. Nhận mốc chính thì bỏ luôn báo trước của nó. */
+    ack(id, alarmId, by) {
+      const t = get(id); if (!t) return E('Không tìm thấy phiếu'); const now = nowLocal(); t.ack = t.ack || {};
+      const base = String(alarmId).replace(/:pre$/, ''); t.ack[alarmId] = now; if (alarmId === base) t.ack[base + ':pre'] = now;
+      if (t.snooze) delete t.snooze[alarmId];
+      t.log.push({ at: now, by: by || t.who || '', text: 'Đã nhận chuông: ' + base.split(':').pop() }); t.updatedAt = now; save(); return { ok: true };
+    },
+    snooze(id, alarmId, minutes) {
+      const t = get(id); if (!t) return E('Không tìm thấy phiếu'); const m = Number(minutes); if (![3, 5, 10, 15].includes(m)) return E('Báo lại sau 3, 5, 10 hoặc 15 phút');
+      t.snooze = t.snooze || {}; t.snooze[alarmId] = addM(nowLocal(), m); t.updatedAt = nowLocal(); save(); return { ok: true, at: t.snooze[alarmId] };
+    },
     remove(id) { const t = get(id); if (!t) return E('Không tìm thấy phiếu'); t.deleted = true; t.updatedAt = nowLocal(); save(); return { ok: true }; },
     restore(id) { const t = get(id); if (!t) return E('Không tìm thấy phiếu'); t.deleted = false; t.updatedAt = nowLocal(); save(); return { ok: true }; }
   };
@@ -449,7 +504,7 @@
   }
   const Smoke = {
     BASES, BASE_ING, AROMA_ING, VIBES, VIBE_KEYS, HEAT, SAFETY, CUTS, GROUPS, FIX, SENSE, cut, woodSplit, woodFor, spice, parseNum,
-    defaultPlan, stageRange, planCheck, schedule, doneness, stepsOf, current, next, woodState: (t) => woodState(t), advise, sauceFor,
+    defaultPlan, stageRange, planCheck, schedule, doneness, stepsOf, current, next, woodState: (t) => woodState(t), alarms, advise, sauceFor,
     fmtM, fmtR, mins, addM, list, get, isActive, A, setClock: (fn) => { clockFn = fn; }
   };
   root.Smoke = Smoke;
