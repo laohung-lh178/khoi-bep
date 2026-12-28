@@ -12,7 +12,7 @@ const CHECK = `(() => { const W = innerWidth; const out = [];
     while ((m = re.exec(n.textContent))) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const rects = [...r.getClientRects()].filter(x => x.width > 0); if (!/[–°]/.test(m[0]) && rects.length > 1 && Math.abs(rects[0].top - rects[rects.length - 1].top) > 4) { out.push('BẺ GIỮA CHỮ: "' + m[0] + '" trong ' + el.tagName + '.' + [...el.classList].join('.')); } } }
   return [...new Set(out)]; })()`;
 (async () => {
-  const b = await chromium.launch(); const routes = ['today', 'orders', 'order-new', 'batches', 'calendar', 'kitchen', 'kitchen:calc', 'kitchen:sauce', 'kitchen:sauce3', 'kitchen:flow', 'kitchen:ingredients', 'kitchen:products', 'kitchen:customers', 'kitchen:data', 'kitchen:guide', 'kitchen:cuts', 'kitchen:price', 'recipe/r_sm02', 'BATCH', 'BATCHDOING', 'ORDER'];
+  const b = await chromium.launch(); const routes = ['today', 'orders', 'order-new', 'batches', 'calendar', 'kitchen', 'kitchen:calc', 'kitchen:sauce', 'kitchen:sauce3', 'kitchen:flow', 'kitchen:ingredients', 'kitchen:products', 'kitchen:customers', 'kitchen:data', 'kitchen:guide', 'kitchen:cuts', 'kitchen:price', 'recipe/r_sm02', 'BATCH', 'BATCHDOING', 'ORDER', 'trial', 'trial:calc', 'trial:cuts', 'trial:guide', 'TRIAL'];
   const shots = process.argv[2] === 'shots';
   let total = 0;
   for (const [w, k] of [[360, 1], [320, 1.3], [390, 1.3], [390, 1.6], [280, 1], [768, 1.3], [1280, 1.6]]) {
@@ -27,10 +27,11 @@ const CHECK = `(() => { const W = innerWidth; const out = [];
       let url = r;
       if (r === 'BATCH') url = 'batch/' + await p.evaluate(() => Data.liveBatches().find(x => x.status === 'planned').id);
       if (r === 'BATCHDOING') url = 'batch/' + await p.evaluate(() => (Data.liveBatches().find(x => x.status === 'doing') || Data.liveBatches()[0]).id);
+      if (r === 'TRIAL') url = 'trial/' + await p.evaluate(() => { let t = Smoke.list()[0]; if (!t) { t = Smoke.A.create({ cut: 'G05', sm: 'SM04', kg: '1,5' }).trial; ['base', 'hong', 'preheat'].forEach(k => Smoke.A.mark(t.id, k, { force: true })); Smoke.A.air(t.id, '118'); Smoke.A.mark(t.id, 'in', { surfaceOk: true, leavesOff: true, force: true }); Smoke.A.wood(t.id, 1, '25'); } return t.id; });
       if (r === 'ORDER') url = 'order/' + await p.evaluate(() => Data.liveOrders()[0].id);
       const [route, tab] = url.split(':');
       await p.goto(BASE + '#/' + route); await p.reload(); await p.waitForSelector('main'); await p.waitForTimeout(200);
-      if (tab) { await p.evaluate((t) => { if (t === 'sauce3') { t = 'sauce'; const s = App.st.sauce; s.sel = ['SC01', 'SC02', 'SC03']; s.f.SC02 = { mode: 'jar', jars: '10', jarG: '30', value: '300', unit: 'g', pot: '', actual: '291' }; s.f.SC03 = { mode: 'mass', value: '1', unit: 'kg', jars: '10', jarG: '30', pot: '976', actual: '991' }; } App.st.kitchen.tab = t; App.refresh(); }, tab); await p.waitForTimeout(120); }
+      if (tab) { await p.evaluate((t) => { if (t === 'sauce3') { t = 'sauce'; const s = App.st.sauce; s.sel = ['SC01', 'SC02', 'SC03']; s.f.SC02 = { mode: 'jar', jars: '10', jarG: '30', value: '300', unit: 'g', pot: '', actual: '291' }; s.f.SC03 = { mode: 'mass', value: '1', unit: 'kg', jars: '10', jarG: '30', pot: '976', actual: '991' }; } if (location.hash.startsWith('#/trial')) App.st.trial.tab = t; else App.st.kitchen.tab = t; App.refresh(); }, tab); await p.waitForTimeout(120); }
       if (r === 'order-new') { await p.click('.dplus[data-act="fAddRec"][data-id="r_sm02"]'); await p.fill('#fKg0', '1,5'); await p.waitForTimeout(80); }
       await p.evaluate(SCALE(k)); await p.waitForTimeout(60);
       const iss = await p.evaluate(CHECK);

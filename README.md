@@ -24,6 +24,8 @@ python3 -m http.server 8766      # mở http://localhost:8766
 node tests/data.test.js           # 65 kiểm thử dữ liệu
 node tests/sauce.test.js          # sốt chấm SC01–SC03
 node tests/sauce.e2e.test.js      # sốt chấm chạy thật (cần Playwright)
+node tests/smoke.test.js          # Xông thử 1 kg: tính, lịch, phiếu mẻ thử
+node tests/smoke.e2e.test.js      # Xông thử chạy thật (cần Playwright)
 node tests/e2e.test.js            # 100 kiểm thử chạy thật (cần Playwright)
 ```
 Đưa nguyên thư mục lên Netlify / Vercel / GitHub Pages (HTTPS) để cài lên điện thoại.

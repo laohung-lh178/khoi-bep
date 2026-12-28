@@ -1,4 +1,10 @@
 # CHANGELOG
+## 5.3.0 — 28/12/2026
+- **Xông thử 1 kg** (mục mới trên thanh bên, nút ở Hôm nay): quy trình ướp lạnh, hong lạnh, xông sồi, nghỉ thịt theo file tổng hợp 27/12/2026. Là bộ thử riêng; 6 vị SM01–SM06, 27 hồ sơ phần cắt, mẻ bán và đơn hàng giữ nguyên.
+- **Tính & lên lịch**: 31 quy cách, 5 nền N/X/F/C/B, 4 hướng vị SM01–SM04 với hệ số hương theo nền, độ cay 0/0,5/1/1,5. Gia vị theo kg thực, H01 tách lần 1 (muối, đường, mắm) và lần 2 (tỏi, hành + hương). Dăm sồi tách lượt đầu và dự phòng (≤25 g không dự phòng; 30 = 20+10; 35 = 25+10; 40 = 25+15). Lịch thao tác từ giờ bắt đầu ướp tới giờ lấy ra dự kiến, báo khi giờ ướp, hong ngoài khung.
+- **Phiếu mẻ thử MT001…** theo thời gian thực: các bước ghi giờ thật và người làm; chặn sai thứ tự; vào tủ cần nhiệt ngang vỉ 108–120°C sau làm nóng và mặt thịt ráo; phút 60/75 kiểm 4 điều kiện mới cho tiếp dăm (chỉ 1 lần); lấy ra chỉ khi đủ điểm đo và đạt ngưỡng (thịt đỏ 63°C + nghỉ ≥3 phút, gia cầm 74°C mọi điểm, cá 72°C giữ liên tục 30 phút, xương nấu nước dùng ≥74°C); làm lạnh 57→21°C ≤2 giờ, ≤5°C ≤6 giờ; chấm cảm quan 7 mục và hiệu suất; gợi ý sốt chấm SC01–SC03. Có mở lại bước vừa ghi, sửa phiếu trước khi vào tủ, xoá mềm và khôi phục.
+- Đồng bộ: thêm loại dữ liệu "trials" (đã mở trên máy chủ). Máy cũ bỏ qua loại này.
+- Kiểm thử mới: tests/smoke.test.js (86), tests/smoke.e2e.test.js (82); ui-scale thêm 5 màn Xông thử.
 ## 5.2.0 — 16/12/2026
 - **Sốt chấm "Ba Chấm Nhà" SC01–SC03** (Menu → Sốt chấm): SC01 Mật Rừng, SC02 Chấm Rừng, SC03 Quýt Khói. Dữ liệu lấy nguyên văn khối JSON của file Bep_Khoi_Nha_3_Sot_Cham (js/sauce.js), nhập theo mã nên chạy lại không trùng. Bản thử vị, chưa xác lập hạn sử dụng.
 - Chọn một hay nhiều vị; mỗi vị nhập theo khối lượng sốt (g/kg, nhận 0,75 và 0.75) hoặc số hũ × gam mỗi hũ (gợi ý 15/30/40/50/100 g, có tùy chỉnh). Chặn ô trống, số 0, số âm, số không hữu hạn, số hũ lẻ.

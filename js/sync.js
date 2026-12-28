@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const CFG = window.KB_CONFIG || {};
-  const KINDS = ['orders', 'batches', 'customers', 'recipes', 'products', 'ingredients'];
+  const KINDS = ['orders', 'batches', 'customers', 'recipes', 'products', 'ingredients', 'trials'];
   const META = ['settings', 'seq', 'flags'];
   const SKEY = 'khoibep-sync-v1';
   const PKEY = 'khoibep-pin';

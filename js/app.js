@@ -7,13 +7,15 @@
   const D = () => Data.state;
 
   /* ---------- Điều hướng ---------- */
-  const NAV = [['today', 'Hôm nay', 'home'], ['orders', 'Đơn hàng', 'doc'], ['batches', 'Mẻ', 'flame'], ['calendar', 'Lịch', 'cal'], ['kitchen', 'Menu', 'book']];
+  const NAV = [['today', 'Hôm nay', 'home'], ['orders', 'Đơn hàng', 'doc'], ['batches', 'Mẻ', 'flame'], ['trial', 'Xông thử', 'clock'], ['calendar', 'Lịch', 'cal'], ['kitchen', 'Menu', 'book']];
+  const TABS = NAV.filter(n => n[0] !== 'trial');
   App.dirty = false; let lastHash = '#/today'; let _hash = null;
   App.route = function () {
     const raw = /^#\//.test(location.hash) ? location.hash : (_hash || '#/today');
     const [a, b] = raw.replace(/^#\//, '').split('/');
     const map = { order: 'order', batch: 'batch', recipe: 'recipe', 'order-edit': 'orderform' };
     if (a === 'order-new') return { name: 'orderform' };
+    if (a === 'trial') return b ? { name: 'trialrun', id: b } : { name: 'trial' };
     if (a === 'recipe' && b === 'new') return { name: 'recipe', id: null };
     if (map[a] && b) return { name: map[a], id: b };
     return { name: screens[a] && !map[a] ? a : 'today' };
@@ -39,17 +41,18 @@
   function badge(r) {
     if (r === 'orders') return Data.unassignedLines().length;
     if (r === 'today') return Data.missingRecipes().length;
+    if (r === 'trial') return window.Smoke ? Smoke.list().filter(Smoke.isActive).length : 0;
     return 0;
   }
   function shell(content, route) {
-    const active = { order: 'orders', orderform: 'orders', batch: 'batches', recipe: 'kitchen' }[route.name] || route.name;
+    const active = { order: 'orders', orderform: 'orders', batch: 'batches', recipe: 'kitchen', trialrun: 'trial' }[route.name] || route.name;
     const nav = NAV.map(([r, n, ic]) => { const b = badge(r); return `<a class="nav ${active === r ? 'on' : ''}" href="#/${r}" ${active === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${n}</span>${b ? `<span class="cnt">${b}</span>` : ''}</a>`; }).join('');
-    const tabs = NAV.map(([r, n, ic]) => { const b = badge(r); return `<a href="#/${r}" class="${active === r ? 'on' : ''}" ${active === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${n}</span>${b ? `<span class="cnt">${b}</span>` : ''}</a>`; }).join('');
+    const tabs = TABS.map(([r, n, ic]) => { const b = badge(r); return `<a href="#/${r}" class="${active === r ? 'on' : ''}" ${active === r ? 'aria-current="page"' : ''}>${icon(ic)}<span>${n}</span>${b ? `<span class="cnt">${b}</span>` : ''}</a>`; }).join('');
     return `<div class="app"><aside class="side" aria-label="Điều hướng"><div class="brand"><img class="brandlogo" src="img/logo-red.png" alt="Bếp Khói Nhà" width="168"></div>${nav}
       <button class="btn pri block" style="margin-top:14px" data-go="#/order-new">${icon('plus')}Đơn mới</button>
       <div class="foot"><div class="bold">${icon('lock', 'i')} Đang dùng: ${esc(window.Auth ? Auth.name() : '')}</div><div style="margin:6px 0 8px"><span data-sync class="syncpill t-${window.Sync ? Sync.tone() : 'muted'}">${esc(window.Sync ? Sync.label() : 'Lưu trên máy này')}</span></div><button class="btn sm block" data-act="logout">Khoá máy</button></div></aside>
       <main id="main">${content}</main>
-      ${!['orderform', 'recipe', 'batch', 'today'].includes(route.name) ? `<button class="fab" data-go="#/order-new" aria-label="Tạo đơn mới">${icon('plus')}</button>` : ''}
+      ${!['orderform', 'recipe', 'batch', 'today', 'trialrun', 'trial'].includes(route.name) ? `<button class="fab" data-go="#/order-new" aria-label="Tạo đơn mới">${icon('plus')}</button>` : ''}
       <nav class="tabbar" aria-label="Thanh điều hướng">${tabs}</nav></div>`;
   }
   /** Ảnh món theo mã vị; không có ảnh thì dùng biểu tượng. */
@@ -129,7 +132,8 @@
         <div class="eyebrow light">${esc(UI.DOWL[UI.dow(t)])} · ${t.slice(8)}/${t.slice(5, 7)}/${t.slice(0, 4)}</div><h1 class="display">${hi}</h1>
         <p>${todayBatches.length ? `Hôm nay có <b>${todayBatches.length} mẻ</b>` : 'Hôm nay chưa có mẻ nào'}${dueToday.length ? ` và <b>${dueToday.length} đơn cần giao</b>` : ''}.</p>
         <button class="btn cta" data-go="#/order-new">Lên đơn mới <span class="arrow">${icon('right')}</span></button></div></section>
-      <div class="qa">${[['#/order-new', 'doc', 'Lên đơn', ''], ['#/batches', 'flame', 'Mẻ hôm nay', ''], ['', 'scale', 'Tính gia vị', 'openCalc'], ['#/calendar', 'cal', 'Lịch', '']].map(([g, ic, n, a], i) => `<button class="qa-b" ${a ? `data-act="${a}"` : `data-go="${g}"`}><span class="qa-i ${i === 0 ? 'on' : ''}">${icon(ic)}</span><span>${n}</span></button>`).join('')}</div>
+      <div class="qa">${[['#/order-new', 'doc', 'Lên đơn', ''], ['#/batches', 'flame', 'Mẻ hôm nay', ''], ['', 'scale', 'Tính gia vị', 'openCalc'], ['#/trial', 'clock', 'Xông thử', '']].map(([g, ic, n, a], i) => `<button class="qa-b" ${a ? `data-act="${a}"` : `data-go="${g}"`}><span class="qa-i ${i === 0 ? 'on' : ''}">${icon(ic)}</span><span>${n}</span></button>`).join('')}</div>
+      ${App.trialToday ? App.trialToday() : ''}
       <div class="syncrow hide-d"><span data-sync class="syncpill t-${window.Sync ? Sync.tone() : 'muted'}">${esc(window.Sync ? Sync.label() : '')}</span></div>
       <div class="grid g4">${S('Đơn đang mở', open.length, num(kgOpen) + ' kg thịt cá', 'doc', 'ember', '#/orders')}${S('Mẻ hôm nay', todayBatches.length, todayBatches.map(b => Data.timeOf(b.startAt)).join(' · ') || 'Chưa có đơn', 'flame', 'gold', '#/batches')}${S('Giao hôm nay', dueToday.length, dueToday.filter(o => Data.orderStatus(o) === 'Xong · chờ giao').length + ' đơn đã xong', 'truck', 'info', '#/orders')}${S('Còn phải thu', money(dueAll), 'Tất cả đơn', 'cash', 'ok', '#/orders')}</div>
       ${missing.length ? `<div class="alert bad" style="margin-top:18px">${icon('alert')}<div class="grow"><b>${missing.length} món trong đơn chưa chọn vị / chưa có công thức</b>${missing.map(m => `<div class="row wrap" style="margin-top:8px"><span>${esc(m.product.name)} <span class="small">· đơn ${esc(m.orders.join(', '))}</span></span><button class="btn sm" data-act="recipeFor" data-id="${m.product.id}">${icon('plus')}Tạo công thức</button></div>`).join('')}</div></div>` : ''}

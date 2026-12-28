@@ -66,3 +66,12 @@ Mẻ = (ngày, ca). Vòng đời: (tự mở khi xếp đơn) Đã lên lịch �
 - capInfo(): cap = mục tiêu (capKg) trong [capMin, capMax]. Tự nâng khi ≥ 2 mẻ QC đạt (không cookHeld) trong 60 ngày ở tải ≥ 90% mục tiêu; tự hạ khi có mẻ cookHeld tải ≥ 80% capMin. b.loadKg ghi lúc chốt mẻ; b.cookHeld ghi khi giữ mẻ ở bước đo chín.
 - Tải mẻ = Σ kg sống × hệ số chiếm chỗ (spaceOf). Gợi ý ca coi "đầy" khi tải mới + tải mẻ > cap.
 - PRICE_EST: 14 món suy giá; sell = ceil5(V ÷ (1 − biên trung vị)), fee = ceil5(C × hệ số phí trung vị) của 18 món gốc. Áp vào món một lần (priceV 2), không ghi đè giá admin đã sửa ở món gốc.
+
+## v5.3 — Xông thử 1 kg (js/smoke.js, js/smoke-ui.js)
+| Đối tượng | Tạo | Xem | Sửa | Xoá | Khôi phục | Ai |
+|---|---|---|---|---|---|---|
+| Phiếu mẻ thử (trials) | Tab Tính & lên lịch | Danh sách + phiếu | Trước khi vào tủ; quy cách/vị khoá sau khi ướp nền | Xoá mềm, có Hoàn tác | Mục Đã xoá | Admin và nhân viên đều dùng (bếp thử) |
+| Bước của phiếu | Ghi theo thứ tự | Nhật ký | Mở lại bước vừa ghi (undo) | Không xoá lẻ, chỉ undo | — | Người đứng bếp |
+
+Vòng đời: base → (H01: aroma) → hong → preheat → in (phút 0) → out → rest (cá không có) → finish (ăn / làm lạnh / hầm) → review → Đã xong. Xương: preheat → in → out → finish → review.
+Chặn cứng: sai thứ tự; hong thiếu 3 mục kiểm; vào tủ thiếu nhiệt ngang vỉ 108–120°C hoặc mặt chưa ráo/lá chưa gỡ; tiếp dăm trước phút 60, thiếu 4 điều kiện, quá dự phòng, lần thứ hai; lấy ra khi chưa đủ điểm đo/chưa đạt ngưỡng; nghỉ < 3 phút; xương chưa sẵn nồi. Cảnh báo (cho làm tiếp sau khi xác nhận): sớm hơn khung giờ, dưới mục tiêu kết cấu, nghỉ H01 < 10 phút. Làm lạnh quá mốc → ghi coolHold.

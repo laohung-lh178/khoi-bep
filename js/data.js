@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '5.2.0';
+  const VERSION = '5.3.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -63,6 +63,7 @@
     (state.orders || []).forEach(o => o.lines.forEach(l => { if (l.recipeId === undefined) { const p = product(l.productId); l.recipeId = p && needsBatch(p) ? p.recipeId || null : null; ch = true; } }));
     (state.batches || []).forEach(b => { if (!b.flow) { ensureFlow(b); if (b.status === 'done') FLOW.forEach(st => { b.flow.done[st.key] = b.doneAt || nowLocal(); }); delete b.steps; delete b.weighed; ch = true; } });
     (state.recipes || []).forEach(r => { if (r.coreTemp == null) { r.coreTemp = r.id === 'r_hrsa' ? 74 : 63; ch = true; } if (r.marinateMin == null) { const m = String(r.marinate || '').match(/(\d+)\s*(?:[–-]\s*\d+\s*)?(giờ|phút)/); r.marinateMin = m ? (m[2] === 'giờ' ? Number(m[1]) * 60 : Number(m[1])) : 0; ch = true; } });
+    if (!Array.isArray(state.trials)) { state.trials = []; ch = true; }
     plan();
     if (applySpec(state)) ch = true;
     if (applySop(state)) ch = true;
