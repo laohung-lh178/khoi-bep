@@ -84,3 +84,10 @@ Chặn cứng: sai thứ tự; hong thiếu 3 mục kiểm; vào tủ thiếu nh
 
 Vòng đời mốc: chờ → tới giờ (đổ chuông, gửi đẩy lần 1) → nhắc lại mỗi 2 phút (tối đa 8 lần đẩy, app kêu liên tục) → Đã nhận / Báo lại / ghi xong bước → hết. Quá 3 giờ: không kêu. Máy chủ xoá mốc cũ hơn 2 ngày.
 Máy chủ: pg_cron mỗi phút gọi hàm kb-alarm chỉ khi khoibep.alarm_due_exists(). Hàm nhận mốc bằng kb_srv_claim (đánh dấu đã gửi trong cùng câu lệnh, không gửi trùng), mã hoá RFC 8291 và ký VAPID ES256. Khoá VAPID sinh trên máy chủ, khoá riêng không rời cơ sở dữ liệu.
+
+## v5.5 — Menu 4 vị theo file 27/12/2026
+- Menu = `Data.menuRecipes()` (không xoá, không ẩn): SM01–SM04. SM05, SM06 có cờ `hidden`: không hiện ở Menu, Tính gia vị, form lên đơn mới; đơn, mẻ cũ vẫn tính (lineRecipe vẫn đọc). Ẩn / Hiện lại: chỉ admin (`Actions.hideRecipe`), hàm chặn nhân viên.
+- Công thức có `byBase {N,X,F,C,B}`; `rc.lines` = nền N (bản sửa được, lưu đồng bộ vào byBase.N). Nền của món = nền của quy cách (`cut(p.cutId).base`), áp ở calc, breakdown mẻ, ướp nguyên phần; Tính gia vị chọn nền tay.
+- CUTS = 31 quy cách của js/smoke.js (smoke.js nạp trước data.js). Mã cũ (LEGACY_CUTS) vẫn tra được cho dữ liệu cũ; món cũ đổi cutId theo CUT_MAP, giữ cutOld.
+- Migration `applyMenu27` (MENU_V 1) chạy một lần: thêm gia vị bột, ghi đè SM01–SM04, ẩn SM05/SM06, đổi cutId, lưu trữ vai trâu, thêm món cho quy cách chưa có (giá tạm theo món gần nhất, ghi chú cần duyệt).
+

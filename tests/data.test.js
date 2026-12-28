@@ -6,51 +6,53 @@ const thr = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } }
 Data.setClock('2026-12-07T08:00:00+07:00');
 Data.load();
 const S = () => Data.state;
-ok('Dữ liệu mẫu: chỉ 6 vị SM01–SM06 (không còn công thức nền), 9 món cũ + 22 phần cắt SOP + 3 món bảng giá, 6 đơn, 4 mẻ', S().recipes.length === 6 && S().recipes.every(r => /^SM0[1-6]$/.test(r.code)) && S().products.length === 34 && S().orders.length === 6 && S().batches.length === 4);
+ok('Dữ liệu mẫu: 6 công thức (4 vị trên Menu + SM05, SM06 đã ẩn), 40 món (vai trâu lưu trữ), 6 đơn, 4 mẻ', S().recipes.length === 6 && Data.menuRecipes().map(r => r.code).join() === 'SM01,SM02,SM03,SM04' && S().products.length === 40 && S().products.filter(p => p.archived).map(p => p.id).join() === 'm_trau' && S().orders.length === 6 && S().batches.length === 4);
+ok('SM05, SM06 chỉ ẩn, không xoá, có ghi lý do', ['r_sm05', 'r_sm06'].every(id => Data.recipe(id).hidden && !Data.recipe(id).deleted && /27\/12/.test(Data.recipe(id).hiddenNote)));
 ok('Mỗi vị có ảnh riêng theo mã', S().recipes.every(r => r.photo === 'img/' + r.code.toLowerCase() + '.webp'));
-ok('SM02 vẫn có ba chỉ, nạc vai mỡ; SM06 vẫn có nạm bò, vai trâu (+ phần cắt SOP gợi ý)', ['m_bachi', 'm_vaimo'].every(x => Data.recipe('r_sm02').meats.includes(x)) && ['m_nambo', 'm_trau', 'm_be_chan'].every(x => Data.recipe('r_sm06').meats.includes(x)));
-ok('Mọi gia vị cân bằng gram (kể cả nước mắm, dầu)', S().ingredients.every(i => i.unit === 'g'));
+ok('Món cũ gắn quy cách 27/12: ba chỉ H01, nạc vai H03, nạm bò T02, cá lóc F01, xương B01', [['m_bachi', 'H01'], ['m_heoden', 'H03'], ['m_nambo', 'T02'], ['m_caloc', 'F01'], ['m_xuong_heo', 'B01']].every(([id, c]) => Data.product(id).cutId === c));
+ok('Mọi món đang bán dùng vị có trên Menu', S().products.filter(p => !p.archived && p.recipeId).every(p => Data.menuRecipes().some(r => r.id === p.recipeId)));
+ok('Đủ 31 quy cách đều có món', Data.CUTS.length === 31 && Data.CUTS.every(c => S().products.some(p => p.cutId === c.id && !p.archived)));
+ok('Mọi gia vị cân bằng gram', S().ingredients.every(i => i.unit === 'g'));
 
-/* §5.5 — tổng gia vị 1 kg đã sơ chế */
-const tot = (rid) => Data.calcRecipe(rid, 1, 'prepped').total;
-[['r_sm01', 79.05], ['r_sm02', 80.05], ['r_sm03', 74.95], ['r_sm04', 81.75], ['r_sm05', 61.6], ['r_sm06', 77]].forEach(([id, v]) => ok(`Tổng 1 kg ${Data.recipe(id).code} = ${v} g`, near(tot(id), v), tot(id)));
-const sm01 = Data.calcRecipe('r_sm01', 0.75, 'prepped'); const g = (c, id) => c.spices.find(x => x.ingredientId === id).need;
-ok('0,75 kg SM01: mắm 15 · mắc khén 0,45 · dổi 0,1875 · vỏ quýt 0,75', near(g(sm01, 'i_mam'), 15) && near(g(sm01, 'i_macken'), 0.45) && near(g(sm01, 'i_doi'), 0.1875) && near(g(sm01, 'i_quyt'), 0.75));
-const lv = Data.calcLevel('r_sm05', 0.75, 'prepped', 0.8);
-ok('Ví dụ trong bảng: 0,75 kg SM05 ở mức thử 80% (× 0,60) → mắm 10,80 g, vỏ quýt 1,08 g', near(g(lv, 'i_mam'), 10.8) && near(g(lv, 'i_quyt'), 1.08));
-ok('Tên 6 vị theo bảng mới', ['Hương Rừng Nguyên Bản', 'Mật Rừng Tây Nguyên', 'Hương Rừng Tiêu Đỏ', 'Hương Rừng Sả Riềng', 'Hương Quýt Rừng', 'Hương Rừng Sồi Trầm'].every((n, i) => Data.recipe('r_sm0' + (i + 1)).name === n));
-ok('SM02 chưa xác nhận nguồn mật → hiện tên dự phòng "Mật Rừng"', Data.rDisplay(Data.recipe('r_sm02')) === 'Mật Rừng');
-ok('Mỗi vị có đủ bốn tầng hương', Data.state.recipes.every(r => ['dau', 'giua', 'nen', 'hau'].every(k => r.layers[k].length > 10)));
-ok('Dấu — là không dùng: SM02 không có dầu, SM03 không có tiêu đen', !Data.recipe('r_sm02').lines.some(l => l.ingredientId === 'i_dau') && !Data.recipe('r_sm03').lines.some(l => l.ingredientId === 'i_tieurung'));
-ok('SM03 dùng tiêu đỏ khô giã, không dùng tiêu đen', Data.recipe('r_sm03').lines.some(l => l.ingredientId === 'i_tieudo') && !Data.recipe('r_sm03').lines.some(l => l.ingredientId === 'i_tieurung'));
-ok('SM02 có mật ong 14 g/kg, không có dầu', Data.recipe('r_sm02').lines.find(l => l.ingredientId === 'i_matong').perKg === 14 && !Data.recipe('r_sm02').lines.some(l => l.ingredientId === 'i_dau'));
-const bc = Data.calcRecipe('r_sm02', 0.75, 'prepped');
-ok('0,75 kg ba chỉ SM02 sau sơ chế: mắm 15 · mật ong 10,5 · tổng 60,0375', near(g(bc, 'i_mam'), 15) && near(g(bc, 'i_matong'), 10.5) && near(bc.total, 60.0375));
-ok('Dòng định mức 0 bị ẩn (SM02 không có dầu)', !bc.spices.some(x => x.ingredientId === 'i_dau'));
-const bcr = Data.calcRecipe('r_sm02', 0.75, 'raw');
-ok('0,75 kg ba chỉ SM02 cân lúc nhận → 0,7125 kg sơ chế, 57,035625 g', near(bcr.prepped, 0.7125) && near(bcr.total, 0.7125 * 80.05));
-ok('Mục tiêu 0,75 kg thành phẩm SM02 → ~1,039 kg cần nhận', Math.round(Data.calcRecipe('r_sm02', 0.75, 'finished').raw * 1000) === 1039);
-ok('1 kg sống heo SM01 → 0,92 kg sơ chế → mắm 18,4', near(Data.calcRecipe('r_sm01', 1, 'raw').spices[0].need, 18.4));
-ok('10 kg gấp đúng 10 lần', near(Data.calcRecipe('r_sm06', 10, 'prepped').total, 770));
-ok('Tên chưa xác minh nguồn: SM02 hiện "Mật Rừng"; SM04 dùng thẳng tên "Hương Rừng Sả Riềng"', Data.rDisplay(Data.recipe('r_sm02')) === 'Mật Rừng' && Data.rDisplay(Data.recipe('r_sm04')) === 'Hương Rừng Sả Riềng');
+/* Bản 27/12/2026: nền theo phần cắt + phần hương × hệ số hương */
+const tot = (rid, base) => Data.calcLevel(rid, 1, 'prepped', 1, base).total;
+[['r_sm01', 30], ['r_sm02', 39.2], ['r_sm03', 36], ['r_sm04', 30.5]].forEach(([id, v]) => ok(`Tổng 1 kg nền N ${Data.recipe(id).code} = ${v} g`, near(tot(id, 'N'), v), tot(id, 'N')));
+const g = (c, id) => (c.spices.find(x => x.ingredientId === id) || { need: 0 }).need;
+const h01 = Data.calcLevel('r_sm01', 1, 'prepped', 1, 'N');
+ok('H01 SM01 1 kg: nền 12 + 4 + 6 + 1,5 + 1 = 24,5 g, hương 5,5 g (mục 1.3)', near(['i_muoibien', 'i_thotnot', 'i_mam', 'i_bottoi', 'i_bothanh'].reduce((a, k) => a + g(h01, k), 0), 24.5) && near(h01.total - 24.5, 5.5));
+const f1 = Data.calc('m_caloc', 0.75, 'prepped');
+ok('0,75 kg cá lóc phi lê (F01, nền F) × SM04: muối 6, đường 2,25, mắm 3, tỏi 0,6, hành 0,375, lá mắc mật 0,9 (mục 2.1)', f1.base === 'F' && near(g(f1, 'i_muoibien'), 6) && near(g(f1, 'i_thotnot'), 2.25) && near(g(f1, 'i_mam'), 3) && near(g(f1, 'i_bottoi'), 0.6) && near(g(f1, 'i_bothanh'), 0.375) && near(g(f1, 'i_lamacmat'), 0.9));
+const g5 = Data.calc('m_ga_nguyen', 1.5, 'prepped'); const g5b = Data.calcLevel('r_sm04', 1.5, 'prepped', 1, 'X');
+ok('1,5 kg gà nguyên con (G05, nền X) × SM04: muối 13,5, đường 4,5, mắm 7,5, lá 2,4, ớt bột 0,96, ớt vảy 0,36', near(g(g5b, 'i_muoibien'), 13.5) && near(g(g5b, 'i_thotnot'), 4.5) && near(g(g5b, 'i_mam'), 7.5) && near(g(g5b, 'i_lamacmat'), 2.4) && near(g(g5b, 'i_otbot'), 0.96) && near(g(g5b, 'i_otvay'), 0.36) && g5.base === 'X');
+const bone = Data.calc('m_xuong_heo', 1, 'prepped');
+ok('Xương nấu nước dùng (nền B): không muối, đường, mắm; chỉ 25% phần hương', bone.base === 'B' && !g(bone, 'i_muoibien') && !g(bone, 'i_mam') && near(g(bone, 'i_macken'), 1.5 * 0.25));
+ok('SM02 có mật ong 12 g/kg ở nền N, không dầu', Data.recipe('r_sm02').byBase.N.find(l => l.ingredientId === 'i_matong').perKg === 12 && !Data.recipe('r_sm02').lines.some(l => l.ingredientId === 'i_dau'));
+ok('SM03 Lửa Rừng Tiêu Đỏ dùng tiêu đỏ, paprika, lá nguyệt quế', ['i_tieudo', 'i_paprika', 'i_languyetque'].every(id => Data.recipe('r_sm03').lines.some(l => l.ingredientId === id)));
+ok('Tên 4 vị theo file 27/12', ['Hương Rừng Nguyên Bản', 'Mật Rừng Tây Nguyên', 'Lửa Rừng Tiêu Đỏ', 'Mắc Mật Hương Núi'].every((n, i) => Data.recipe('r_sm0' + (i + 1)).name === n));
+ok('Hệ số vị 80% nhân đều mọi dòng', near(Data.calcLevel('r_sm01', 1, 'prepped', 0.8, 'N').total, 24));
+ok('Nhập kg sống: 1 kg nạc vai (SM01, sơ chế 0,92) → muối 11,04 g', near(g(Data.calc('m_heoden', 1, 'raw'), 'i_muoibien'), 0.92 * 12));
+ok('10 kg gấp đúng 10 lần', near(Data.calcLevel('r_sm03', 10, 'prepped', 1, 'N').total, 360));
+ok('Mỗi vị có đủ bốn tầng hương', Data.menuRecipes().every(r => ['giua', 'nen', 'hau'].every(k => r.layers[k].length > 10)));
+ok('Gia vị bột mới có giá ước tính (sửa được)', ['i_muoibien', 'i_bottoi', 'i_lamacmat', 'i_languyetque'].every(id => Data.ingredient(id) && Data.ingredient(id).price > 0));
+ok('Chi phí gia vị theo công thức mới cho bảng giá (nghìn đ/kg NL)', Data.spiceK('m_bachi') > 0 && Data.spiceK('m_bachi') < 20, Data.spiceK('m_bachi'));
 Actions.saveRecipe({ ...Data.recipe('r_sm02'), sourceVerified: true });
 ok('Đã xác minh nguồn mật → dùng tên "Mật Rừng Tây Nguyên"', Data.rDisplay(Data.recipe('r_sm02')) === 'Mật Rừng Tây Nguyên');
 
 /* Đơn chọn theo mã vị */
 const b = Actions.saveBatch({ startAt: Data.today() + 'T09:00', name: 'Test' });
-const o = Actions.saveOrder({ customerName: 'T', lines: [{ productId: 'm_cachem', gram: 1000, recipeId: 'r_sm05' }, { productId: 'm_bachi', gram: 750, owner: 'CUSTOMER', recipeId: 'r_sm02' }, { productId: 'm_heoden', gram: 1000, recipeId: 'r_sm01' }] });
-ok('Khách chọn SM05 cho cá chẽm → dòng mang đúng mã', o.lines[0].recipeId === 'r_sm05');
-ok('SM01–SM06 là vị chung thịt & cá theo SOP (hồ sơ phần cắt tách khỏi vị)', ['r_sm01', 'r_sm05'].every(id => Data.recipe(id).kind === 'chung'));
+const o = Actions.saveOrder({ customerName: 'T', lines: [{ productId: 'm_cachem', gram: 1000, recipeId: 'r_sm04' }, { productId: 'm_bachi', gram: 750, owner: 'CUSTOMER', recipeId: 'r_sm02' }, { productId: 'm_heoden', gram: 1000, recipeId: 'r_sm01' }] });
+ok('Khách chọn SM04 cho cá chẽm → dòng mang đúng mã', o.lines[0].recipeId === 'r_sm04');
+ok('SM01–SM04 là vị chung thịt & cá (nền theo quy cách)', ['r_sm01', 'r_sm04'].every(id => Data.recipe(id).kind === 'chung'));
 const rCa = Actions.saveRecipe({ code: 'CA01', kind: 'ca', name: 'Cá thử', prep: 0.9, cook: 0.8, lines: [{ ingredientId: 'i_muoi', perKg: 5 }], meats: ['m_caloc'] });
 ok('Vị đặt riêng cho cá thì không dùng cho thịt heo', /dành cho cá/.test(thr(() => Actions.saveOrder({ customerName: 'x', lines: [{ productId: 'm_heoden', gram: 1000, recipeId: rCa.id }] }))));
-ok('Không chọn mã → lấy vị mặc định của nguyên liệu (vai trâu → SM06)', Actions.saveOrder({ customerName: 'y', lines: [{ productId: 'm_trau', gram: 500 }] }).lines[0].recipeId === 'r_sm06');
+ok('Không chọn mã → lấy vị mặc định của món (nạm bò → SM03)', Actions.saveOrder({ customerName: 'y', lines: [{ productId: 'm_nambo', gram: 500 }] }).lines[0].recipeId === 'r_sm03');
 o.lines.forEach(l => Actions.assignLine(o.id, l.id, b.id));
 let bd = Data.breakdown(Data.batch(b.id));
-ok('Mẻ nhóm theo món + mã vị (3 nhóm)', bd.groups.length === 3 && bd.groups.some(x => x.label === 'Cá chẽm phi lê · SM05'));
-const quyt = bd.ingredients.find(i => i.ingredientId === 'i_quyt');
-const expQ = (1 / (0.94 * 0.80)) * 0.94 * 1.8 + (1 / (0.92 * 0.72)) * 0.92 * 1.0 + 0.7125 * 0.6;
-ok('Vỏ quýt cả mẻ = SM05 (1,8) + SM01 (1) + SM02 (0,6 g/kg) theo kg sơ chế', near(quyt.need, expQ), quyt.need);
-ok('Ba chỉ SM02 của khách 0,75 kg → mắm 14,25', near(bd.groups.find(x => x.recipe.id === 'r_sm02').spices[0].need, 0.7125 * 20));
+ok('Mẻ nhóm theo món + mã vị (3 nhóm)', bd.groups.length === 3 && bd.groups.some(x => x.label === 'Cá chẽm phi lê · SM04'));
+const mam = bd.ingredients.find(i => i.ingredientId === 'i_mam');
+const expM = (1 / (0.94 * 0.79)) * 0.94 * 4 + (1 / (0.92 * 0.72)) * 0.92 * 6 + 0.75 * 0.95 * 6;
+ok('Nước mắm cả mẻ = cá nền F (4) + nạc vai nền N (6) + ba chỉ khách nền N (6 g/kg) theo kg sơ chế', near(mam.need, expM), mam.need + ' / ' + expM);
+ok('Ba chỉ SM02 của khách 0,75 kg → muối 8,55 g (0,7125 kg sơ chế × 12)', near((bd.groups.find(x => x.recipe.id === 'r_sm02').spices.find(s => s.ingredientId === 'i_muoibien') || {}).need, 0.7125 * 12));
 const ga = Actions.saveProduct({ name: 'Gà ta', kind: 'thit', price: 420000, fee: 60000 });
 const o3 = Actions.saveOrder({ customerName: 'T3', lines: [{ productId: ga.id, gram: 2000, owner: 'CUSTOMER' }] });
 ok('Gà chưa có vị mặc định → dòng không có công thức', o3.lines[0].recipeId === null);
@@ -89,15 +91,15 @@ ok('Sơ chế thiếu kg thực bị chặn', /kg sau sơ chế/.test(thr(() => 
 Data.breakdown(Data.batch(b.id)).groups.forEach(x => { Actions.setStepValue(b.id, 'prepKg', x.key, x.key.startsWith('m_heoden') ? 1.8 : +(x.prepEst.toFixed(3))); if (x.cut && x.cut.bone) Actions.setStepValue(b.id, 'basis', x.key, 'co'); });
 Actions.confirmStep(b.id, 'prep', BY);
 ok('Sau sơ chế giữ bản chụp công thức của mẻ', !!Data.batch(b.id).recipeSnap && !!Data.batch(b.id).recipeSnap.r_sm01);
-const before = Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices[0].need;
-ok('Gia vị tính theo kg sơ chế thực (SM01 1,8 kg → mắm 36)', near(before, 36));
+const before = Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices.find(s => s.ingredientId === 'i_mam').need;
+ok('Gia vị tính theo kg sơ chế thực (SM01 1,8 kg nền N → mắm 10,8)', near(before, 10.8), before);
 Actions.saveRecipe({ ...Data.recipe('r_sm01'), lines: Data.recipe('r_sm01').lines.map(l => l.ingredientId === 'i_mam' ? { ...l, perKg: 25 } : l) });
-ok('Sửa công thức SM01 sau đó: mẻ cũ vẫn giữ định mức đã chốt', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices[0].need, 36));
-ok('…còn tính nhanh/mẻ mới dùng định mức mới (25 g/kg)', near(Data.calcRecipe('r_sm01', 1, 'prepped').spices[0].need, 25));
+ok('Sửa công thức SM01 sau đó: mẻ cũ vẫn giữ định mức đã chốt', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01').spices.find(s => s.ingredientId === 'i_mam').need, 10.8));
+ok('…còn tính nhanh/mẻ mới dùng định mức mới (25 g/kg)', near(Data.calcRecipe('r_sm01', 1, 'prepped').spices.find(s => s.ingredientId === 'i_mam').need, 25) && near(Data.calcLevel('r_sm01', 1, 'prepped', 1, 'N').spices.find(s => s.ingredientId === 'i_mam').need, 25));
 ok('Qua sơ chế thì khoá thêm/gỡ món', /sơ chế/.test(thr(() => Actions.assignLine(o.id, o.lines[0].id, null))));
 const g01 = Data.breakdown(Data.batch(b.id)).groups.find(x => x.recipe.id === 'r_sm01');
 Actions.setStepValue(b.id, 'level', g01.key, 0.8);
-ok('Hệ số vị 80% áp vào mẻ (mắm 36 → 28,8)', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.key === g01.key).spices[0].need, 28.8));
+ok('Hệ số vị 80% áp vào mẻ (mắm 10,8 → 8,64)', near(Data.breakdown(Data.batch(b.id)).groups.find(x => x.key === g01.key).spices.find(s => s.ingredientId === 'i_mam').need, 8.64));
 ok('Hệ số vị ngoài 50–150% bị chặn', /hệ số|Hệ số/.test(thr(() => Actions.setStepValue(b.id, 'level', g01.key, 3))));
 Actions.setStepValue(b.id, 'level', g01.key, 1);
 tickAll(b.id, 'weigh'); Actions.confirmStep(b.id, 'weigh', BY);
@@ -149,12 +151,14 @@ ok('Lịch có mẻ, giao, nhận nguyên liệu', ['batch', 'due', 'receive'].e
 const T = Data.today(); const D1 = Data.addDays(T, 1);
 ok('Mỗi ngày 3 ca: sáng 06:00 · trưa 11:00 · chiều 16:00', Data.slots().map(x => x.time).join() === '06:00,11:00,16:00');
 ok('Mẻ mẫu đều gắn ngày + ca, giờ bắt đầu đúng giờ ca', Data.liveBatches().every(b => b.day && b.slot && b.startAt === Data.slotStart(b.day, b.slot)));
-const LB = [{ productId: 'm_bachi', recipeId: 'r_sm02', gram: 1500, owner: 'MINE' }];
-const sg1 = Data.suggestSlot({ dueAt: D1 + 'T16:00', lines: LB });
-const tb = Data.timingOf(Data.product('m_bachi'), Data.recipe('r_sm02'));
-ok('Ba chỉ theo hồ sơ: ướp tối thiểu 360 ph, xông tối đa 240 ph', tb.mar === 360 && tb.smoke === 240 && tb.cut.id === 'heo_bachi');
-ok('Giờ xong ≥ bắt đầu + 60 sơ chế + 360 ướp + 240 xông + 120 làm nguội (lấy món lâu nhất trong mẻ)', sg1.readyAt >= Data.addMinutes(sg1.startAt, 780), sg1.startAt + ' → ' + sg1.readyAt);
-ok('Giao mai 16:00 → mẻ chiều nay (muộn nhất còn kịp)', sg1.day === T && sg1.slot === 's3' && sg1.why === 'ok', sg1.label);
+const LB = [{ productId: 'm_heo_suon', recipeId: 'r_sm03', gram: 1500, owner: 'MINE' }];
+const sg1 = Data.suggestSlot({ dueAt: D1 + 'T20:00', lines: LB }); // mẻ chiều nay đã có nạm bò T02 (ướp 12 g + xông 9 g theo file 27/12) → xong 16:00 mai
+const tb = Data.timingOf(Data.product('m_heo_suon'), Data.recipe('r_sm03'));
+ok('Sườn heo theo hồ sơ H04: ướp tối thiểu 360 ph, xông tối đa 300 ph', tb.mar === 360 && tb.smoke === 300 && tb.cut.id === 'H04');
+const tbc = Data.timingOf(Data.product('m_bachi'), Data.recipe('r_sm02'));
+ok('Ba chỉ H01 theo file 27/12: ướp 22–30 giờ (1320 ph), xông tối đa 240 ph', tbc.mar === 1320 && tbc.smoke === 240 && tbc.cut.id === 'H01');
+ok('Giờ xong ≥ bắt đầu + 60 sơ chế + 360 ướp + 300 xông + 120 làm nguội (lấy món lâu nhất trong mẻ)', sg1.readyAt >= Data.addMinutes(sg1.startAt, 840), sg1.startAt + ' → ' + sg1.readyAt);
+ok('Giao mai 20:00 → mẻ chiều nay (muộn nhất còn kịp, tính cả món lâu nhất đã có trong mẻ)', sg1.day === T && sg1.slot === 's3' && sg1.why === 'ok', sg1.label + ' ' + sg1.why + ' ' + sg1.day + ' ' + T + ' ' + sg1.readyAt);
 const sg2 = Data.suggestSlot({ dueAt: T + 'T12:00', lines: LB });
 ok('Giao trưa nay → không mẻ nào kịp, báo trễ', sg2.why === 'late');
 const sg3 = Data.suggestSlot({ dueAt: D1 + 'T16:00', receiveAt: T + 'T17:00', lines: [{ ...LB[0], owner: 'CUSTOMER' }] });
@@ -218,10 +222,10 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
   };
   // 1) Gà nguyên con: một điểm dưới 74°C → giữ mẻ
   const idG = sopRun('m_ga_nguyen', 'r_sm01', 1.5);
-  const allG = Data.breakdown(Data.batch(idG)).groups; const gG = allG.find(g => g.cut && g.cut.id === 'ga_nguyen');
+  const allG = Data.breakdown(Data.batch(idG)).groups; const gG = allG.find(g => g.cut && g.cut.id === 'G05');
   allG.filter(g => g !== gG).forEach(g => { g.probes.forEach((_, i) => Actions.setStepValue(idG, 'probe', g.key + '|' + i, 80)); if (g.restMin) Actions.setStepValue(idG, 'rest', g.key, 5); });
-  ok('SOP-1 · Gà nguyên con có 3 điểm đo bắt buộc, ngưỡng 74°C', gG.cut.id === 'ga_nguyen' && gG.probes.length === 3 && gG.coreTemp === 74);
-  [76, 72, 75].forEach((t, i) => Actions.setStepValue(idG, 'probe', gG.key + '|' + i, t));
+  ok('SOP-1 · Gà nguyên con (G05) có đủ điểm đo theo file 27/12, ngưỡng 74°C', gG.cut.id === 'G05' && gG.probes.length === Data.cut('G05').probes.length && gG.probes.length >= 3 && gG.coreTemp === 74, gG.probes.length);
+  gG.probes.forEach((_, i) => Actions.setStepValue(idG, 'probe', gG.key + '|' + i, i === 1 ? 72 : 76));
   const eG = thr(() => Actions.confirmStep(idG, 'cook', { by: 'Anh Ba' }));
   ok('SOP-1 · Một điểm 72°C (< 74) → GIỮ MẺ, không qua bước đo chín', /^GIỮ MẺ/.test(eG) && Data.batch(idG).hold && Data.batch(idG).hold.type === 'cook' && Data.FLOW[Data.flowIndex(Data.batch(idG))].key === 'cook', eG);
   ok('SOP-1 · Mẻ bị giữ thì QC không duyệt xuất được', /giữ|bước/.test(thr(() => Actions.confirmStep(idG, 'pack', { by: 'Cô Tư' }))));
@@ -238,18 +242,18 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
   Actions.qcReject(idG, 'Cô Tư', 'Làm nguội quá giờ');
   ok('QC không xuất → mẻ huỷ, món quay về chờ xếp mẻ', Data.batch(idG).status === 'cancelled' || Data.batch(idG).cancelled || Data.batch(idG).deleted);
   // 2) Chân bê nguyên khối không mượn giờ của bắp bê khoanh
-  const tChan = Data.timingOf(Data.product('m_be_chan'), Data.recipe('r_sm06'));
-  const tBap = Data.timingOf(Data.product('m_be_bap'), Data.recipe('r_sm06'));
+  const tChan = Data.timingOf(Data.product('m_be_chan'), Data.recipe('r_sm01'));
+  const tBap = Data.timingOf(Data.product('m_be_bap'), Data.recipe('r_sm03'));
   ok('SOP-2 · Bắp bê khoanh có khung xông thử 3–6 giờ', tBap.smoke === 360 && !tBap.unknown);
-  ok('SOP-2 · Chân bê nguyên khối: giờ xông "chờ xác lập", không mượn giờ bắp khoanh', tChan.smoke === null && tChan.unknown && tChan.cut.id === 'be_chan_nguyen');
-  const sgC = Data.suggestSlot({ dueAt: Data.addDays(Data.today(), 3) + 'T18:00', lines: [{ productId: 'm_be_chan', recipeId: 'r_sm06', gram: 4000, owner: 'MINE' }] });
+  ok('SOP-2 · Chân bê nguyên khối: giờ xông "chờ xác lập", không mượn giờ bắp khoanh', tChan.smoke === null && tChan.unknown && tChan.cut.id === 'T06');
+  const sgC = Data.suggestSlot({ dueAt: Data.addDays(Data.today(), 3) + 'T18:00', lines: [{ productId: 'm_be_chan', recipeId: 'r_sm01', gram: 4000, owner: 'MINE' }] });
   ok('SOP-2 · Gợi ý mẻ cho chân bê không bịa giờ xong (readyAt rỗng, lý do unknown)', sgC && sgC.readyAt == null && sgC.why === 'unknown', sgC && sgC.why);
-  ok('SOP-2 · Đùi bê / dê nguyên da cũng chờ xác lập', Data.cut('be_dui_da').time === null && Data.cut('de_dui_da').time === null && Data.cut('be_dui_da').skin);
-  // 3) 0,75 kg cá, SM05 mức 80% → mắm 10,8 g, vỏ quýt 1,08 g
-  const c3 = Data.calcLevel('r_sm05', 0.75, 'prepped', 0.8); const sp = (n) => (c3.spices.find(x => x.name.startsWith(n)) || {}).need;
-  ok('SOP-3 · 0,75 kg cá SM05 mức 80% → nước mắm đúng 10,8 g', near(sp('Nước mắm'), 10.8), sp('Nước mắm'));
-  ok('SOP-3 · …vỏ quýt đúng 1,08 g', near(sp('Vỏ quýt'), 1.08), sp('Vỏ quýt'));
-  ok('Ngưỡng an toàn tách theo nhóm: gà/vịt 74, thịt nguyên miếng 63 + nghỉ 3, cá 63', Data.cut('vit_uc').coreMin === 74 && Data.cut('bo_than').coreMin === 63 && Data.cut('bo_than').restMin === 3 && Data.cut('ca_loc_phile').coreMin === 63 && !Data.cut('ca_loc_phile').restMin);
+  ok('SOP-2 · Đùi bê / dê nguyên da (T06, D02) chờ xác lập; mã cũ vẫn tra được', Data.cut('T06').time === null && Data.cut('D02').time === null && Data.cut('T06').skin && Data.cut('be_dui_da') && Data.cut('be_dui_da').time === null);
+  // 3) 0,75 kg cá lóc F01, SM04 mức 80% → mắm 2,4 g, lá mắc mật 0,72 g
+  const c3 = Data.calcLevel('r_sm04', 0.75, 'prepped', 0.8, 'F'); const sp = (n) => (c3.spices.find(x => x.name.startsWith(n)) || {}).need;
+  ok('SOP-3 · 0,75 kg cá nền F, SM04 mức 80% → nước mắm đúng 2,4 g', near(sp('Nước mắm'), 2.4), sp('Nước mắm'));
+  ok('SOP-3 · …lá mắc mật đúng 0,72 g', near(sp('Lá mắc mật'), 0.72), sp('Lá mắc mật'));
+  ok('Ngưỡng an toàn tách theo nhóm: gà/vịt 74, thịt nguyên miếng 63 + nghỉ 3, cá 72 giữ 30 phút, xương 74', Data.cut('V01').coreMin === 74 && Data.cut('T01').coreMin === 63 && Data.cut('T01').restMin === 3 && Data.cut('F01').coreMin === 72 && Data.cut('F01').holdMin === 30 && !Data.cut('F01').restMin && Data.cut('B01').coreMin === 74);
   ok('Heo đen lai chưa phân loại giữ ngưỡng 74°C', Data.product('m_heoden').coreMin === 74);
 }
 

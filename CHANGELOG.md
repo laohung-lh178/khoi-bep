@@ -1,4 +1,12 @@
 # CHANGELOG
+## 5.5.0 — 28/12/2026
+- **Menu còn 4 vị theo file tổng hợp 27/12/2026**: SM01 Hương Rừng Nguyên Bản, SM02 Mật Rừng Tây Nguyên (hiện "Mật Rừng" tới khi xác minh nguồn mật), SM03 Lửa Rừng Tiêu Đỏ, SM04 Mắc Mật Hương Núi. Công thức = phần nền theo phần cắt (muối biển, đường thốt nốt, nước mắm, bột tỏi, bột hành) + phần hương của vị × hệ số nền.
+- **SM05, SM06 ẩn khỏi Menu, không xoá**: không còn ở Menu, Tính gia vị, form lên đơn mới; đơn và mẻ cũ dùng hai vị này vẫn tính đủ gia vị. Mục "vị đã ẩn" cuối Menu có nút Hiện lại; trang vị có nút Ẩn khỏi Menu / Hiện lại (chỉ admin, có hỏi lại).
+- **Tính gia vị theo nền**: món tự lấy nền N/X/F/C/B từ quy cách (ví dụ cá lóc phi lê F01 → nền F, gà nguyên con G05 → nền X, xương B01 → nền B không muối, mắm). Tab Tính gia vị thêm ô chọn nền; trang vị có bảng gram/kg cho đủ 5 nền và "Cách dùng vị". Phiếu mẻ, rã nguyên liệu cả mẻ, ướp nguyên phần đều theo nền.
+- **Hồ sơ phần cắt = 31 quy cách 27/12** (thêm nhóm Xương nấu nước dùng; ghi nền, nhiệt tủ đặt, thời gian giữ). Ngưỡng: gia cầm 74°C, thịt đỏ 63°C + nghỉ 3 phút, cá 72°C giữ 30 phút, xương 74°C. Giờ ướp theo file (ví dụ ba chỉ H01 ướp 22–30 giờ), nên gợi ý mẻ cho ba chỉ sẽ lùi sớm hơn so với trước.
+- **Món gắn quy cách mới**: món cũ đổi sang mã quy cách (giữ mã cũ để tra lại), thêm 6 món cho quy cách chưa có (giá tạm lấy theo món gần nhất, cần duyệt). Vai trâu chuyển lưu trữ vì file mới không có trâu. Thêm 12 gia vị bột mới với giá ước tính (sửa ở tab Gia vị).
+- **Bảng giá**: giá bán, gia công giữ nguyên; mỗi món hiện thêm chi phí gia vị tính theo công thức mới để so.
+- Sửa công thức SM01–SM04 trong app: định lượng sửa là nền N; các nền khác giữ bảng của file.
 ## 5.4.0 — 28/12/2026
 - **Chuông báo từng mốc** cho phiếu Xông thử: trở tảng, thêm hương, chuyển hong, kiểm bề mặt, khởi động tủ, đưa vào tủ, nạp dăm (nếu quên sau 5 phút), phút 60 / 75 xem dăm, đo nhiệt tâm và đo lại (15 phút, cá 10 phút), hết giờ nghỉ, chuyển xương sang hầm.
 - Tới giờ: màn báo toàn màn hình, kêu và rung liên tục, tiêu đề tab nhấp nháy, thông báo hệ thống giữ trên màn hình tới khi bấm "Đã nhận". "Báo lại" 3/5/10/15 phút. Báo trước 0/5/10/15 phút (một thông báo nhẹ). Nhiều phiếu cùng tới giờ thì báo lần lượt.

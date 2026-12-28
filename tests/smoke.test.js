@@ -143,7 +143,7 @@ ok('Xương: nước dùng 70°C → chặn; 80°C → xong', !A.mark(bid, 'fini
 ok('Mở lại bước vừa ghi rồi ghi lại', A.undo(bid).ok && S.current(S.get(bid)).key === 'finish');
 ok('Xoá mềm rồi khôi phục', A.remove(gid).ok && !S.list().some(t => t.id === gid) && A.restore(gid).ok && S.list().some(t => t.id === gid));
 ok('Mã phiếu tăng dần MT001–MT004', S.list().map(t => t.code).sort().join().startsWith('MT001,MT002,MT003,MT004'));
-ok('Không đụng 6 vị SM01–SM06 và 27 hồ sơ phần cắt cũ', Data.state.recipes.length === 6 && Data.CUTS.length >= 27);
+ok('Dữ liệu giữ 6 công thức (4 vị trên Menu, SM05–SM06 ẩn) và 31 quy cách 27/12', Data.state.recipes.length === 6 && Data.menuRecipes().length === 4 && Data.CUTS.length === 31);
 
 /* Chuông báo từng mốc */
 {

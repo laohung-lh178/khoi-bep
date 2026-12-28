@@ -126,7 +126,7 @@
     const hi = h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
     const S = (k, v, d, ic, tone, go) => `<button class="stat" data-go="${go}"><div class="k"><span class="ic" style="background:var(--${tone}-soft);color:var(--${tone})">${icon(ic)}</span>${k}</div><div class="v">${v}</div><div class="d">${d}</div></button>`;
     const kgOpen = open.reduce((a, o) => { const s = Data.orderSum(o); return a + s.kgMine + s.kgCust; }, 0);
-    const rs = D().recipes.filter(r => !r.deleted);
+    const rs = Data.menuRecipes();
     const heroImg = (rs[0] && rs[0].photo ? rs[0].photo.replace('.webp', '-wide.webp') : '');
     return `<section class="phero" style="${heroImg ? `background-image:linear-gradient(100deg, rgb(74 14 9 / 94%) 0%, rgb(110 23 15 / 72%) 48%, rgb(110 23 15 / 6%) 100%), url('${esc(heroImg)}')` : ''}"><button class="who" data-act="logout" aria-label="Khoá máy (đang dùng: ${esc(window.Auth ? Auth.name() : '')})">${icon('lock', 'i')}<span>${esc(window.Auth ? Auth.name() : '')}</span><span class="hide-d">· Khoá</span></button><div class="phero-in"><img class="herologo" src="img/logo-cream.png" alt="Bếp Khói Nhà">
         <div class="eyebrow light">${esc(UI.DOWL[UI.dow(t)])} · ${t.slice(8)}/${t.slice(5, 7)}/${t.slice(0, 4)}</div><h1 class="display">${hi}</h1>
@@ -140,7 +140,7 @@
       ${un.length ? `<div class="alert warn" style="margin-top:12px">${icon('info')}<div class="grow"><b>${un.length} món chưa xếp vào mẻ</b><span class="small">${un.slice(0, 4).map(l => esc(l.name) + ' ' + num(l.gram / 1000) + ' kg (' + esc(l.customerName) + ')').join(' · ')}${un.length > 4 ? '…' : ''}</span></div><button class="btn pri sm" data-act="bAuto">Xếp tự động</button></div>` : ''}
       <div class="sec"><h2>Mẻ hôm nay</h2><a href="#/batches">Xem 7 ngày</a></div>
       <div class="grid g3 slots">${Data.slots().map(x => App.slotCard(t, x.key, true)).join('')}</div>
-      <div class="sec"><h2>Menu 6 vị hương rừng</h2><a href="#/kitchen" data-act="openMenu">Xem tất cả</a></div>
+      <div class="sec"><h2>Menu ${rs.length} vị hương rừng</h2><a href="#/kitchen" data-act="openMenu">Xem tất cả</a></div>
       <div class="hscroll">${rs.map(r => App.dishCard(r, { small: true })).join('')}</div>
       <div class="sec"><h2>7 ngày tới</h2><a href="#/calendar">Mở lịch</a></div>
       <div class="week">${week.map((d, i) => { const e = wev.filter(x => x.day === d); const c = (ty) => e.filter(x => x.type === ty).length; return `<button class="wd ${i === 0 ? 'today' : ''}" data-act="openDay" data-d="${d}"><span class="w">${i === 0 ? 'Nay' : UI.DOW[UI.dow(d)]}</span><span class="n">${Number(d.slice(8))}</span><span class="row" style="gap:3px;justify-content:center;min-height:8px">${c('batch') ? '<i style="width:8px;height:8px;border-radius:50%;background:var(--ember2)"></i>' : ''}${c('due') ? '<i style="width:8px;height:8px;border-radius:50%;background:var(--info)"></i>' : ''}${c('receive') ? '<i style="width:8px;height:8px;border-radius:50%;background:var(--gold)"></i>' : ''}</span></button>`; }).join('')}</div>
@@ -284,7 +284,7 @@
         <div class="card"><div class="row between" style="margin-bottom:12px"><h3 style="margin:0">Món</h3><span class="muted small">${F.lines.length} món</span></div>
           <div class="stack" data-lines>${F.lines.map(lineEditor).join('') || `<div class="hint">Chạm món bên dưới để thêm.</div>`}</div>
           <div class="lbl" style="margin:18px 0 10px">Chọn vị khách muốn</div>
-          <div class="pickgrid">${D().recipes.filter(r => !r.deleted).map(r => App.dishCard(r, { small: true, addAct: 'fAddRec' }).replace('data-go="#/recipe/' + r.id + '"', 'data-act="fAddRec" data-id="' + r.id + '"')).join('')}</div>
+          <div class="pickgrid">${Data.menuRecipes().map(r => App.dishCard(r, { small: true, addAct: 'fAddRec' }).replace('data-go="#/recipe/' + r.id + '"', 'data-act="fAddRec" data-id="' + r.id + '"')).join('')}</div>
           ${prods.some(p => p.kind === 'khac') ? `<div class="lbl" style="margin:16px 0 8px">Món kèm</div><div class="chips">${prods.filter(p => p.kind === 'khac').map(p => `<button class="chip" data-act="fAdd" data-id="${p.id}">${dish(p)}${esc(p.name)}</button>`).join('')}</div>` : ''}
         </div>
       </div><div class="stack">
@@ -301,9 +301,10 @@
   };
   App.after.orderform = () => fSum();
   function recipeOptions(kind, sel) {
-    const rs = D().recipes.filter(r => !r.deleted && (r.kind === kind || r.kind === 'chung'));
+    const rs = Data.menuRecipes().filter(r => r.kind === kind || r.kind === 'chung');
     const grp = (g, n) => { const x = rs.filter(r => (r.group || 'nen') === g); return x.length ? `<optgroup label="${n}">${x.map(r => `<option value="${r.id}" ${r.id === sel ? 'selected' : ''}>${esc(Data.rLabel(r))}${r.status === 'duyet' ? '' : ' (thử)'}</option>`).join('')}</optgroup>` : ''; };
-    return `<option value="">— Chưa chọn vị / chưa có công thức —</option>` + grp('sm', 'Vị hương rừng SM') + grp('nen', 'Công thức nền') + grp('khac', 'Khác');
+    const old = sel && !rs.some(r => r.id === sel) ? Data.recipe(sel) : null; // đơn cũ đang dùng vị đã ẩn (SM05/SM06) vẫn giữ được
+    return `<option value="">— Chưa chọn vị / chưa có công thức —</option>` + grp('sm', 'Vị hương rừng SM') + grp('nen', 'Công thức nền') + grp('khac', 'Khác') + (old && !old.deleted ? `<optgroup label="Vị cũ đã ẩn khỏi Menu"><option value="${old.id}" selected>${esc(Data.rLabel(old))} (đã ẩn)</option></optgroup>` : '');
   }
   App.recipeOptions = recipeOptions;
   function lineEditor(l, i) {

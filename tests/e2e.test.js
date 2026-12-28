@@ -63,8 +63,8 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Không có in hoá đơn / bill ở đâu', !(await p.evaluate(() => /hoá đơn|In bill|print/i.test(document.body.innerText))));
   ok('Hôm nay: không báo thiếu công thức (mọi đơn đều có vị SM)', !(await p.textContent('main')).includes('chưa chọn vị / chưa có công thức'));
   ok('Hôm nay: hero ảnh + nút Lên đơn mới + 4 lối tắt', !!(await p.$('.phero .btn.cta')) && (await p.$$('.qa .qa-b')).length === 4);
-  ok('Hôm nay: dải menu đủ 6 vị có ảnh', (await p.$$('.hscroll .dcard')).length === 6);
-  ok('Ảnh 6 vị tải được', await ev(p, async () => { const im = [...document.querySelectorAll('.hscroll img')]; await Promise.all(im.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))); return im.length === 6 && im.every(i => i.naturalWidth > 0); }));
+  ok('Hôm nay: dải menu đủ 4 vị (file 27/12) có ảnh', (await p.$$('.hscroll .dcard')).length === 4 && /Menu 4 vị/.test(await p.textContent('main')));
+  ok('Ảnh 4 vị tải được', await ev(p, async () => { const im = [...document.querySelectorAll('.hscroll img')]; await Promise.all(im.map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r; }))); return im.length === 4 && im.every(i => i.naturalWidth > 0); }));
 
   /* 2. Lên đơn: khách mới, thịt của mình + cá của khách, ghi giờ */
   await go(p, 'order-new');
@@ -75,14 +75,14 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.click('[data-act="fCustClear"]');
   await p.fill('#fName', 'Chú Bảy'); await p.fill('#fPhone', '0909888777'); await p.waitForTimeout(40);
   ok('Tên chưa có → báo khách mới sẽ tự lưu danh bạ', (await p.textContent('[data-custres]')).includes('Khách mới'));
-  ok('Form chọn vị bằng 6 thẻ ảnh, không còn công thức nền', (await p.$$('.pickgrid [data-act="fAddRec"].dplus')).length === 6);
+  ok('Form chọn vị bằng 4 thẻ ảnh, không còn SM05/SM06 và công thức nền', (await p.$$('.pickgrid [data-act="fAddRec"].dplus')).length === 4 && !(await p.$('.pickgrid [data-id="r_sm05"]')));
   await p.click('.dplus[data-act="fAddRec"][data-id="r_sm02"]');
   ok('Chọn SM02 → dòng ba chỉ heo, chọn được nạc vai có mỡ', (await p.inputValue('#fM0')) === 'm_bachi' && (await p.$$('#fM0 option[value="m_vaimo"]')).length === 1);
   await p.selectOption('#fM0', 'm_vaimo'); await p.waitForTimeout(50);
   ok('Đổi nguyên liệu → giá đổi theo bảng giá (325.000)', (await p.inputValue('#fPr0')) === '325.000');
-  await p.selectOption('#fM0', 'm_bachi'); await p.waitForTimeout(50);
+  // giữ nạc vai có mỡ (H03, ướp 10–16 giờ): ba chỉ H01 theo file 27/12 cần ướp 22–30 giờ, không kịp giao mai
   await p.fill('#fKg0', '1,5'); await p.waitForTimeout(50);
-  ok('Nhập kg → tự rã nguyên liệu ngay dưới món (mắm 39,5 · mật ong)', (await p.textContent('[data-lbd="0"]')).includes('Nước mắm') && (await p.textContent('[data-lbd="0"]')).includes('39,5') && (await p.textContent('[data-lbd="0"]')).includes('Mật ong'));
+  ok('Nhập kg → tự rã nguyên liệu ngay dưới món theo nền N (mắm 11,8 · mật ong)', (await p.textContent('[data-lbd="0"]')).includes('Nước mắm') && (await p.textContent('[data-lbd="0"]')).includes('11,8') && (await p.textContent('[data-lbd="0"]')).includes('Mật ong'));
   ok('Dòng của mình: hiện cần ~2,08 kg sống', (await p.textContent('[data-hint="0"]')).includes('2,08'), await p.textContent('[data-hint="0"]'));
   await p.click('.dplus[data-act="fAddRec"][data-id="r_sm04"]');
   ok('SM04 chỉ một nguyên liệu → hiện cố định cá lóc', (await p.textContent('#fM1')).includes('Cá lóc'));
@@ -102,7 +102,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   await p.waitForTimeout(60);
   ok('Tự đề xuất mẻ chiều nay (muộn nhất còn kịp giao mai 16:00)', (await p.inputValue('#fSlot')) === 'auto' && (await p.textContent('[data-slotinfo]')).includes('Mẻ chiều · T2 07/12') && (await p.textContent('[data-slotinfo]')).includes('Kịp giờ giao'), await p.textContent('[data-slotinfo]'));
   ok('Danh sách mẻ có lựa chọn "Để chờ" và các ca khác', (await p.$$('#fSlot option')).length >= 5);
-  ok('Tổng = 735.000 + 140.000 + 120.000 = 995.000', (await p.textContent('[data-ftotal]')).includes('995.000'), await p.textContent('[data-ftotal]'));
+  ok('Tổng = 487.500 + 140.000 + 120.000 = 747.500', (await p.textContent('[data-ftotal]')).includes('747.500'), await p.textContent('[data-ftotal]'));
   // thử rời trang khi chưa lưu
   await p.click('.side a[href="#/batches"]');
   ok('Rời form chưa lưu thì hỏi lại', !!(await p.$('.dlg')));
@@ -114,7 +114,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   const o1 = await ev(p, () => Data.state.orders[0]);
   ok('Lưu đơn: khách mới vào danh sách khách quen', !!o1.customerId && (await ev(p, (id) => !!Data.customer(id), o1.customerId)));
   ok('Đơn lưu giờ giao và giờ nhận', o1.dueAt.endsWith('T16:00') && o1.receiveAt.endsWith('T09:00'), o1.dueAt + ' ' + o1.receiveAt);
-  ok('Đơn có cọc 200.000, còn 795.000', (await ev(p, (id) => Data.orderSum(Data.order(id)).due, o1.id)) === 795000);
+  ok('Đơn có cọc 200.000, còn 547.500', (await ev(p, (id) => Data.orderSum(Data.order(id)).due, o1.id)) === 547500);
   ok('Đơn lưu đúng mã vị từng dòng', o1.lines[0].recipeId === 'r_sm02' && o1.lines[1].recipeId === 'r_sm04');
   ok('Lưu đơn → tự xếp vào Mẻ chiều hôm nay, trạng thái Đã lên lịch', (await ev(p, (id) => { const o = Data.order(id); const b = Data.batch(o.lines[0].batchId); return Data.orderStatus(o) === 'Đã lên lịch' && b.slot === 's3' && b.day === Data.today() && o.lines[1].batchId === b.id; }, o1.id)));
   ok('Trang đơn hiện mẻ + giờ xong', (await p.textContent('main')).includes('Mẻ chiều · T2 07/12') && (await p.textContent('main')).includes('xong ~' + (await ev(p, (id) => App.hmDay(Data.batchReady(Data.batch(Data.order(id).lines[0].batchId))), o1.id))));
@@ -131,12 +131,12 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   const bid = await ev(p, (id) => Data.order(id).lines[0].batchId, o1.id);
   await go(p, 'batch/' + bid); await p.waitForSelector('h1:has-text("Mẻ trưa")');
   const bd = await ev(p, (id) => { const x = Data.breakdown(Data.batch(id)); return { groups: x.groups.length, ings: x.ingredients.length, mam: x.ingredients.find(i => i.ingredientId === 'i_mam').need, raw: x.totalRaw }; }, bid);
-  const expMam = await ev(p, () => Data.calcRecipe('r_sm02', 2, 'finished').spices.find(s => s.ingredientId === 'i_mam').need + Data.calcRecipe('r_sm04', 2, 'raw').spices.find(s => s.ingredientId === 'i_mam').need);
+  const expMam = await ev(p, () => Data.calc('m_vaimo', 2, 'finished').spices.find(s => s.ingredientId === 'i_mam').need + Data.calc('m_caloc', 2, 'raw').spices.find(s => s.ingredientId === 'i_mam').need);
   ok('Mẻ có 2 món, rã đủ nguyên liệu', bd.groups === 2 && bd.ings >= 10, JSON.stringify(bd));
-  ok('Nước mắm = ba chỉ (của mình) + cá (của khách) đúng công thức', Math.abs(bd.mam - expMam) < 1e-6, bd.mam + ' vs ' + expMam);
+  ok('Nước mắm = nạc vai nền N (của mình) + cá nền F (của khách) đúng công thức', Math.abs(bd.mam - expMam) < 1e-6, bd.mam + ' vs ' + expMam);
   ok('Trang mẻ hiện bảng rã nguyên liệu', (await p.textContent('main')).includes('Rã nguyên liệu cả mẻ') && (await p.textContent('main')).includes(expMam.toLocaleString('vi-VN', { maximumFractionDigits: 1 })));
   await p.click('[data-act="bvMode"][data-v="dish"]'); await p.waitForTimeout(80);
-  ok('Xem theo món: hiện từng công thức', (await p.textContent('main')).includes('“Mật Rừng” ·') && (await p.textContent('main')).includes('“Hương Rừng Sả Riềng” ·'));
+  ok('Xem theo món: hiện từng công thức', (await p.textContent('main')).includes('“Mật Rừng” ·') && (await p.textContent('main')).includes('“Mắc Mật Hương Núi” ·'));
   await p.click('[data-act="bvMode"][data-v="total"]'); await p.waitForTimeout(60);
   ok('Đơn chuyển sang Đã lên lịch', (await ev(p, (id) => Data.orderStatus(Data.order(id)), o1.id)) === 'Đã lên lịch');
   ok('Mẻ nằm trên lịch hôm nay lúc 11:00', (await ev(p, (id) => Data.events(Data.today(), Data.today()).some(e => e.id === id && e.time === '11:00'), bid)));
@@ -314,33 +314,36 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Nhân bản vị (mã SM03-2)', (await ev(p, (id) => Data.recipe(id).code, dup)) === 'SM03-2');
   await p.evaluate(() => { const d = document.querySelector('details.editbox'); if (d) d.open = true; }); await p.waitForTimeout(60); await p.click('[data-act="rDel"]'); await yes(p);
   ok('Xoá công thức bản sao', (await ev(p, (id) => Data.recipe(id).deleted, dup)));
-  await clearToasts(p); await go(p, 'recipe/r_sm06'); await p.evaluate(() => { const d = document.querySelector('details.editbox'); if (d) d.open = true; }); await p.waitForTimeout(60); await p.click('[data-act="rDel"]'); await yes(p);
-  ok('Xoá vị SM06 đang dùng → vai trâu thành chưa có vị', (await ev(p, () => !Data.product('m_trau').recipeId)));
-  await p.click('.toast:last-child button'); await p.waitForTimeout(100);
-  ok('Hoàn tác → vai trâu có lại SM06', (await ev(p, () => Data.product('m_trau').recipeId === 'r_sm06')));
+  await clearToasts(p); await go(p, 'recipe/r_sm06');
+  ok('SM06 đã ẩn khỏi Menu (bản 27/12): trang vị báo ẩn, còn nút Hiện lại', /đã ẩn khỏi Menu/.test(await p.textContent('main')) && !!(await p.$('[data-act="rUnhide"]')));
+  ok('SM06 ẩn nhưng không xoá: vai trâu (lưu trữ) vẫn giữ vị cũ', (await ev(p, () => !Data.recipe('r_sm06').deleted && Data.product('m_trau').recipeId === 'r_sm06' && Data.product('m_trau').archived)));
+  await go(p, 'recipe/r_sm04'); await p.evaluate(() => { const d = document.querySelector('details.editbox'); if (d) d.open = true; }); await p.waitForTimeout(60); await p.click('[data-act="rHide"]'); await yes(p); await p.waitForTimeout(80);
+  ok('Ẩn SM04 khỏi Menu (có hỏi lại) → không còn trong danh sách Menu', (await ev(p, () => Data.recipe('r_sm04').hidden && !Data.menuRecipes().some(r => r.id === 'r_sm04'))));
+  await p.click('[data-act="rUnhide"]'); await p.waitForTimeout(80);
+  ok('Hiện lại SM04 → về Menu', (await ev(p, () => !Data.recipe('r_sm04').hidden && Data.menuRecipes().some(r => r.id === 'r_sm04'))));
 
   /* 10b. Tính nhanh & trang quy trình */
   await go(p, 'today'); await p.click('[data-act="openCalc"]'); await p.waitForSelector('#ccKg');
   const out0 = await p.textContent('main');
-  ok('Chọn mã: đủ SM01–SM06 (+ SM07 vừa tạo), vị có ảnh hiện ảnh', (await p.$$('[data-act="ccRec"]')).length === 7 && (await p.$$('[data-act="ccRec"] img.chipimg')).length >= 6 && ['SM01', 'SM06', 'SM07'].every(c => out0.includes(c)));
+  ok('Chọn mã: đủ SM01–SM04 (+ SM07 vừa tạo), không còn SM05/SM06, vị có ảnh hiện ảnh', (await p.$$('[data-act="ccRec"]')).length === 5 && (await p.$$('[data-act="ccRec"] img.chipimg')).length >= 4 && ['SM01', 'SM04', 'SM07'].every(c => out0.includes(c)) && !(await p.$('[data-act="ccRec"][data-id="r_sm05"]')));
   await p.click('[data-act="ccRec"][data-id="r_sm01"]'); await p.click('[data-act="ccBasis"][data-v="raw"]'); await p.fill('#ccKg', '1'); await p.waitForTimeout(60);
   let out = await p.textContent('[data-ccout]');
-  ok('Tính nhanh SM01 1 kg sống → mắm 18,4 g, tổng 72,726', out.includes('18,4 g') && out.includes('72,72'), out.slice(0, 120));
+  ok('Tính nhanh SM01 nền N 1 kg sống (sơ chế 92%) → mắm 5,52 g, tổng 27,6 g', out.includes('5,52 g') && out.includes('27,6'), out.slice(0, 160));
   await p.click('[data-act="ccQuick"][data-v="10"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('10 kg → mắm 184 g, tổng 727,26', out.includes('184 g') && out.includes('727,26'));
+  ok('10 kg → mắm 55,2 g, tổng 276 g', out.includes('55,2 g') && out.includes('276'));
   await p.click('[data-act="ccBasis"][data-v="prepped"]'); await p.fill('#ccKg', '1'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('1 kg đã sơ chế → đúng định lượng gốc (mắm 20 g, tổng 79,05)', out.includes('20 g') && out.includes('79,05'));
+  ok('1 kg đã sơ chế → đúng file 27/12 mục 1.3 (muối 12 g, mắm 6 g, tổng 30 g)', out.includes('12 g') && out.includes('6 g') && out.includes('30 g'), out.slice(0, 200));
   await p.click('[data-act="ccQuick"][data-v="0,75"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('0,75 kg → mắm 15 g, tổng 59,2875', out.includes('15 g') && out.includes('59,28'), out.slice(0, 200));
-  await p.click('[data-act="ccRec"][data-id="r_sm05"]'); await p.click('[data-act="ccLevel"][data-v="80"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
-  ok('Hệ số vị 80%: 0,75 kg SM05 → mắm 10,8 g, vỏ quýt 1,08 g (đúng ví dụ trong bảng)', out.includes('10,8 g') && out.includes('1,08 g') && out.includes('mức 80%'));
-  await p.click('[data-act="ccLevel"][data-v="100"]'); await p.click('[data-act="ccRec"][data-id="r_sm01"]'); await p.waitForTimeout(60);
+  ok('0,75 kg → mắm 4,5 g, tổng 22,5 g', out.includes('4,5 g') && out.includes('22,5'), out.slice(0, 200));
+  await p.click('[data-act="ccRec"][data-id="r_sm04"]'); await p.click('[data-act="ccBase"][data-v="F"]'); await p.click('[data-act="ccLevel"][data-v="80"]'); await p.waitForTimeout(60); out = await p.textContent('[data-ccout]');
+  ok('Nền F (phi lê cá) · SM04 mức 80%: 0,75 kg → mắm 2,4 g, lá mắc mật 0,72 g', out.includes('2,4 g') && out.includes('0,72 g') && out.includes('mức 80%'), out.slice(0, 300));
+  await p.click('[data-act="ccLevel"][data-v="100"]'); await p.click('[data-act="ccBase"][data-v="N"]'); await p.click('[data-act="ccRec"][data-id="r_sm01"]'); await p.waitForTimeout(60);
   await p.click('[data-act="ccOrder"]'); await p.waitForSelector('#fM0');
   ok('Lên đơn từ mã SM01 → dòng heo đen SM01', (await p.textContent('#fM0')).includes('Nạc vai heo đen') && (await p.textContent('main')).includes('SM01'));
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="recipes"]'); await p.waitForTimeout(80);
-  ok('Menu: 6 vị gốc + SM07 vừa thêm, không còn "Công thức nền"', (await p.$$('.menugrid .dcard')).length === 7 && !(await p.textContent('main')).includes('Công thức nền') && (await ev(p, () => Data.state.recipes.filter(r => !r.deleted).every(r => /^SM\d\d$/.test(r.code)))));
-  await p.click('.menugrid .dplus[data-id="r_sm05"]'); await p.waitForSelector('#fM0');
-  ok('Dấu + trên thẻ menu → lên đơn ngay vị SM05', (await p.textContent('#fM0')).includes('Cá chẽm'));
+  ok('Menu 4 vị theo file 27/12 + SM07 vừa thêm, SM05/SM06 nằm trong mục đã ẩn, không còn "Công thức nền"', (await p.$$('.menugrid .dcard')).length === 5 && /2 vị đã ẩn khỏi Menu/.test(await p.textContent('main')) && (await p.textContent('[data-act="kTab"][data-k="recipes"]')).includes('Menu 5 vị') && !(await p.textContent('main')).includes('Công thức nền') && (await ev(p, () => Data.state.recipes.filter(r => !r.deleted).every(r => /^SM\d\d$/.test(r.code)))));
+  await p.click('.menugrid .dplus[data-id="r_sm04"]'); await p.waitForSelector('#fM0');
+  ok('Dấu + trên thẻ menu → lên đơn ngay vị SM04 (cá lóc phi lê)', (await p.textContent('#fM0')).includes('Cá lóc'));
   await go(p, 'kitchen'); await p.click('[data-act="kTab"][data-k="recipes"]'); await p.waitForTimeout(80);
   ok('Tên chưa xác minh nguồn mật hiện tên dự phòng "Mật Rừng"', (await p.$$eval('.menugrid .dname', a => a.map(x => x.textContent))).includes('Mật Rừng'));
   ok('Toàn app một font Be Vietnam Pro, không còn chữ có chân', await p.evaluate(() => [...document.querySelectorAll('h1,h2,h3,.dname,.serif,.display,body')].every(e => /Be Vietnam Pro/.test(getComputedStyle(e).fontFamily) && !/Playfair|serif"?$/.test(getComputedStyle(e).fontFamily.split(',')[0]))));
@@ -353,17 +356,16 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   ok('Mở theo thứ tự: xem hình → cân và xoa → ướp mát → xếp lò → ghi nhiệt → QC', (await p.$$eval('.gsec h3', a => a.map(x => x.textContent).join('|'))) === 'Xem hình|Cân và xoa|Ướp mát|Xếp lò|Ghi nhiệt|QC');
   ok('Ảnh hướng dẫn tải được', await p.evaluate(() => new Promise(r => { const i = document.querySelector('.gfig img'); i.loading = 'eager'; if (i.complete && i.naturalWidth) return r(true); i.onload = () => r(i.naturalWidth > 0); i.onerror = () => r(false); setTimeout(() => r(i.naturalWidth > 0), 3000); })));
   await p.fill('#gKg', '1,5'); await p.waitForTimeout(80);
-  ok('Gà: nhập kg thực → tính gia vị theo SM01', /Nước mắm/.test(await p.textContent('[data-gcalc]')) && /SM01/.test(await p.textContent('[data-gcalc]')));
+  ok('Gà: nhập kg thực → tính gia vị theo vị gợi ý đầu của G05 (SM04), nền X (còn xương)', /Nước mắm/.test(await p.textContent('[data-gcalc]')) && /SM04/.test(await p.textContent('[data-gcalc]')) && /Nền X/.test(await p.textContent('[data-gcalc]')));
   const gp = await p.$$('[data-in="gProbe"]'); await gp[0].fill('72'); await p.waitForTimeout(40);
-  ok('Gà: 3 điểm đo, 72°C báo chưa đạt (cần 74)', gp.length === 3 && /Chưa đạt/.test(await p.textContent('[data-gph="0"]')));
+  ok('Gà nguyên con G05: 6 điểm đo theo file 27/12, 72°C báo chưa đạt (cần 74)', gp.length === 6 && /Chưa đạt/.test(await p.textContent('[data-gph="0"]')));
   await p.click('[data-act="gSave"]'); await p.waitForTimeout(120);
   ok('Lưu mẻ thử → ghi "chưa đạt / thiếu điểm"', /Chưa đạt \/ thiếu điểm/.test(await p.textContent('main')));
   await p.click('[data-act="gTab"][data-k="be"]'); await p.waitForTimeout(100);
   ok('Chân bê: giờ xông "Chờ xác lập bằng mẻ thử", ảnh giữa', /Chờ xác lập bằng mẻ thử/.test(await p.textContent('main')) && !!(await p.$('.gfig img[src="img/uop-be.webp"]')));
-  await p.check('[data-ch="gSkin"]'); await p.waitForTimeout(100);
-  ok('Bật nguyên da → hồ sơ đùi bê nguyên da, nguyên xương', (await p.textContent('main')).includes('Đùi bê nguyên da, nguyên xương'));
+  ok('Tab bê dùng quy cách T06 đùi bê liền xương, có thể còn da', (await p.textContent('main')).includes('Đùi bê liền xương, có thể còn da'));
   await p.click('[data-act="kTab"][data-k="cuts"]'); await p.waitForTimeout(100);
-  ok('Hồ sơ phần cắt: đủ 27 hồ sơ, tách nhiệt khoang / ngưỡng an toàn', (await p.$$('.cutcard')).length === (await ev(p, () => Data.CUTS.length)) && /Ngưỡng an toàn/.test(await p.textContent('main')));
+  ok('Hồ sơ phần cắt: đủ 31 quy cách 27/12 (có nhóm xương nấu nước dùng), tách nhiệt khoang / ngưỡng an toàn', (await p.$$('.cutcard')).length === 31 && (await ev(p, () => Data.CUTS.length)) === 31 && /Ngưỡng an toàn/.test(await p.textContent('main')) && /Xương nấu nước dùng/.test(await p.textContent('main')) && /tủ đặt/.test(await p.textContent('main')));
   await p.click('[data-act="kTab"][data-k="price"]'); await p.waitForTimeout(150);
   ok('Bảng giá: 18 món theo file + 14 món suy từ thị trường, đơn vị nghìn đồng', (await p.$$('.cutcard')).length === 32 && (await p.$$('.cutcard .pill.p-info')).length === 14 && /nghìn đồng/.test(await p.textContent('main')));
   const pcOut = async () => p.textContent('[data-pcout]');
@@ -433,7 +435,7 @@ const yes = async (p) => { await p.waitForSelector('.dlg'); await p.click('.dlg 
   const C = await open(b, 390, 844, true, '');
   SRV.downData = true; // đăng nhập được, nhưng chưa đồng bộ được dữ liệu
   for (const k of STAFF_PIN) await C.click(`[data-pin="${k}"]`); await C.waitForSelector('.phero');
-  const cnew = await ev(C, () => Actions.saveOrder({ customerName: 'Khách máy mới', lines: [{ productId: 'm_cachem', recipeId: 'r_sm05', gram: 800 }], dueAt: Data.addDays(Data.today(), 4) + 'T09:00', slot: 'auto' }).id);
+  const cnew = await ev(C, () => Actions.saveOrder({ customerName: 'Khách máy mới', lines: [{ productId: 'm_cachem', recipeId: 'r_sm04', gram: 800 }], dueAt: Data.addDays(Data.today(), 4) + 'T09:00', slot: 'auto' }).id);
   SRV.downData = false; await ev(C, () => Sync.syncNow()); await ev(A, () => Sync.syncNow());
   ok('Máy mới nhập đơn khi chưa từng đồng bộ → lần đầu nối mạng: bỏ dữ liệu mẫu, GIỮ đơn vừa nhập và gửi lên', (await ev(C, (id) => !!Data.order(id) && Data.state.orders.some(o => Data.customerName(o) === 'Khách đồng bộ'), cnew)) && (await ev(A, (id) => !!Data.order(id), cnew)));
   await ev(C, () => Auth.logout()); await C.waitForSelector('.lock'); SRV.down = true;

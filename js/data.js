@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '5.4.0';
+  const VERSION = '5.5.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -68,6 +68,7 @@
     if (applySpec(state)) ch = true;
     if (applySop(state)) ch = true;
     if (applyPrice(state)) ch = true;
+    if (applyMenu27(state)) ch = true;
     (state.batches || []).forEach(b => { const f = b.flow; if (f && f.done && !f.done.dry && (f.done.oven || f.done.cook || f.done.cool || f.done.pack)) { f.done.dry = f.done.oven || f.done.marinate || nowLocal(); ch = true; } });
     // mã khách KH001, KH002… (theo thứ tự tạo)
     (state.customers || []).forEach(c => { if (!c.code) { c.code = 'KH' + String(nextSeq('KH')).padStart(3, '0'); ch = true; } });
@@ -111,7 +112,7 @@
   const liveOrders = () => state.orders.filter(o => !o.deleted);
   const liveBatches = () => state.batches.filter(b => !b.deleted);
 
-  /* ---------- Bảng 6 vị chính thức (bản thử nội bộ, g/kg đã sơ chế) ---------- */
+  /* ---------- Bảng 6 vị bản cũ (chỉ còn dùng cho dữ liệu trước 27/12; v5.5 ghi đè SM01–SM04 và ẩn SM05–SM06 qua applyMenu27) ---------- */
   const SPEC_V = 2;
   const ING_NAMES = { mam: 'Nước mắm', muoi: 'Muối mịn', thotnot: 'Đường thốt nốt', matong: 'Mật ong', sa: 'Sả băm', rieng: 'Riềng tươi băm', hanh: 'Hành tím băm', toi: 'Tỏi băm', tieurung: 'Tiêu đen giã', tieudo: 'Tiêu đỏ khô giã', macken: 'Mắc khén giã', doi: 'Hạt dổi ăn giã', quyt: 'Vỏ quýt bào (phần vỏ màu)', dau: 'Dầu trung tính' };
   const SPEC = {
@@ -150,7 +151,7 @@
   const CUT_GROUPS = { giacam: 'Gà và vịt', thit: 'Heo nhà, bê, bò và dê', ca: 'Cá có vây' };
   const SAFE = { giacam: { core: 74, rest: 0 }, thit: { core: 63, rest: 3 }, ca: { core: 63, rest: 0 } };
   const C = (id, group, species, name, sm, o) => ({ id, group, species, name, sm, coreMin: SAFE[group].core, restMin: SAFE[group].rest, status: o.time ? 'thu' : 'cho', ...o });
-  const CUTS = [
+  const LEGACY_CUTS = [
     C('ga_nguyen', 'giacam', 'Gà', 'Gà nguyên con 1,2–1,8 kg', ['SM01', 'SM04'], { bone: true, guide: 'ga', range: '1,2–1,8 kg', mar: [4 * H, 8 * H], cab: [135, 149], time: [2 * H, 3.5 * H], probes: P74_WHOLE, rub: 'Lấy túi lòng nếu có, thấm khô. Xoa lớp mỏng dưới da ức và đùi nếu tách da dễ, xoa phần còn lại mặt ngoài và lớp mỏng trong khoang. Để khoang thoáng, không nhồi.', texture: '', place: 'Da ức hướng lên, chừa khoảng trống xung quanh.' }),
     C('ga_bobuom', 'giacam', 'Gà', 'Gà bổ bướm', ['SM01', 'SM04'], { bone: true, mar: [4 * H, 8 * H], cab: [135, 149], time: [1.5 * H, 3 * H], probes: P74_WHOLE, rub: 'Trải phẳng, xoa hai mặt, phần dày xoa kỹ.', place: 'Đặt da hướng lên.' }),
     C('ga_canhdui', 'giacam', 'Gà', 'Cánh hoặc đùi gà', ['SM02', 'SM04'], { bone: true, mar: [2 * H, 6 * H], cab: [130, 145], time: [1 * H, 2 * H], probes: ['Miếng dày nhất'], rub: 'Xoa đều các mặt, trải riêng từng miếng. SM02 quét mỏng phần sốt sạch gần cuối nếu cần.' }),
@@ -179,7 +180,26 @@
     C('ca_chem_phile', 'ca', 'Cá', 'Cá chẽm phi lê', ['SM05'], { bone: false, mar: [20, 45], cab: [110, 120], time: [30, 90], probes: ['Phần dày nhất'], rub: 'Bào quýt sát lúc pha, xoa đều trên thịt, hạn chế gia vị bã dày.' }),
     C('ca_nguyen', 'ca', 'Cá', 'Cá nguyên con đã làm sạch 0,5–1 kg', ['SM01', 'SM04'], { bone: true, range: '0,5–1 kg', mar: [30, 60], cab: [110, 125], time: [1 * H, 2 * H], probes: ['Thớ thịt dày sát lưng, tránh chạm xương'], rub: 'Xoa ngoài và lớp mỏng trong khoang bụng, để ráo rồi vào lò.' })
   ];
-  const cut = (id) => CUTS.find(c => c.id === id) || null;
+  /* ---------- 31 quy cách theo bản tổng hợp 27/12/2026 (nguồn chung với js/smoke.js) ----------
+     Hồ sơ cũ (27 phần cắt) giữ trong LEGACY_CUTS để mở lại đơn và mẻ đã tạo trước 5.5.0. */
+  const SMK = root.Smoke || (typeof require !== 'undefined' ? require('./smoke.js') : null);
+  const NG = { heo: 'thit', bo: 'thit', de: 'thit', ga: 'giacam', vit: 'giacam', ca: 'ca', xuong: 'xuong' };
+  const NSP = { heo: 'Heo nhà', bo: 'Bò / bê', de: 'Dê', ga: 'Gà', vit: 'Vịt', ca: 'Cá', xuong: 'Xương' };
+  const NSAFE = { meat: { core: 63, rest: 3 }, poultry: { core: 74, rest: 0 }, fish: { core: 72, rest: 0, hold: 30 }, bone: { core: 74, rest: 0 } };
+  const GUIDE_OF = { G05: 'ga', T06: 'chan_be', D02: 'chan_de' };
+  const CUTS = SMK ? SMK.CUTS.map(c => ({
+    id: c.code, code: c.code, group: NG[c.group], species: NSP[c.group], name: c.name, base: c.base,
+    sm: [c.sm].concat(SMK.VIBE_KEYS.filter(k => k !== c.sm)), coreMin: NSAFE[c.safety].core, restMin: NSAFE[c.safety].rest, holdMin: NSAFE[c.safety].hold || 0,
+    status: c.run ? 'thu' : 'cho', bone: ['X', 'C', 'B'].includes(c.base), skin: !!c.wholeLeg || /nguyên da/.test(c.name), guide: GUIDE_OF[c.code] || '',
+    mar: c.mar || [0, 0], cab: [108, 120], setC: c.setC, time: c.run, checkFrom: c.checkFrom, wood: c.wood, simmer: c.simmer,
+    probes: c.probes.length ? c.probes : ['Nước dùng sau khi đảo đều'], rub: c.rub, texture: c.target, place: '', src: '27/12/2026'
+  })) : LEGACY_CUTS;
+  CUT_GROUPS.xuong = 'Xương nấu nước dùng';
+  const cut = (id) => CUTS.find(c => c.id === id) || LEGACY_CUTS.find(c => c.id === id) || null;
+  /** Hồ sơ cũ → quy cách 27/12 gần nhất (dùng khi chuyển món). */
+  const CUT_MAP = { ga_nguyen: 'G05', ga_bobuom: 'G04', ga_canhdui: 'G01', vit_uc: 'V01', vit_dui: 'V02', vit_nguyen: 'V03', heo_bachi: 'H01', heo_suon: 'H04', heo_nacvai: 'H03', heo_changio: 'H05',
+    be_than: 'T01', be_bap_khoanh: 'T04', be_dui_rut: 'T05', be_chan_nguyen: 'T06', be_dui_da: 'T06', be_suon_vai: 'T07', bo_than: 'T01', bo_nam: 'T02', bo_suon: 'T03',
+    de_dui_rut: 'D01', de_suon: 'D03', de_vai: 'D05', de_chan_nguyen: 'D02', de_dui_da: 'D02', ca_loc_phile: 'F01', ca_chem_phile: 'F01', ca_nguyen: 'F03' };
   /** Sản phẩm (nguyên liệu chính) theo SOP — giá 0 = chưa đặt giá, nhập ở đơn. */
   const SOP_PRODUCTS = [
     ['m_ga_nguyen', 'Gà nguyên con', 'ga_nguyen'], ['m_ga_bobuom', 'Gà bổ bướm', 'ga_bobuom'], ['m_ga_canhdui', 'Cánh hoặc đùi gà', 'ga_canhdui'],
@@ -290,6 +310,63 @@
     (st.products || []).forEach(p => { const r = priceRow(p.id); if (!r) return; if (r.est ? !(p.priceTBD || !p.price || p.id === 'm_trau' || v < 1) : v >= 1) return; p.price = r.sell * 1000; p.fee = r.fee * 1000; p.priceTBD = false; p.cost = { P: r.P, loss: r.loss, G: r.G, T: r.T, mar: r.mar }; });
     st.priceV = PRICE_V; return true;
   }
+  /* ---------- Menu 4 vị theo bản tổng hợp 27/12/2026 (5.5.0) ----------
+     SM01–SM04: nền theo phần cắt (N/X/F/C/B) + phần hương × hệ số hương của nền. Gia vị bột khô.
+     SM05, SM06 không có trong bản 27/12: ẩn khỏi Menu (không xoá), đơn cũ vẫn tính được. */
+  const MENU_V = 1;
+  const NEW_ING = [
+    ['muoibien', 'Muối biển mịn', 15000], ['bottoi', 'Bột tỏi', 180000], ['bothanh', 'Bột hành tím', 250000], ['otbot', 'Ớt bột cay', 150000], ['otvay', 'Ớt vảy cay', 180000],
+    ['paprika', 'Paprika ngọt (không hun khói)', 250000], ['botquyt', 'Bột vỏ quýt (lớp vỏ màu)', 400000], ['botgung', 'Bột gừng', 200000], ['botrieng', 'Bột riềng', 250000], ['botsa', 'Bột sả', 300000],
+    ['lamacmat', 'Lá mắc mật khô', 600000], ['languyetque', 'Lá nguyệt quế khô (Laurus nobilis)', 400000]
+  ];
+  const ING_OF = { salt: 'muoibien', sugar: 'thotnot', mam: 'mam', garlic: 'bottoi', shallot: 'bothanh', mackhen: 'macken', doi: 'doi', tieuden: 'tieurung', tieudo: 'tieudo', otbot: 'otbot', otvay: 'otvay', paprika: 'paprika', mat: 'matong', quyt: 'botquyt', gung: 'botgung', rieng: 'botrieng', sa: 'botsa', macmat: 'lamacmat', nguyetque: 'languyetque' };
+  const r4 = (x) => Math.round(x * 10000) / 10000;
+  /** Dòng g/kg của một vị trên một nền (mức cay 1). */
+  function vibeLines(sm, base) {
+    if (!SMK) return [];
+    const b = SMK.BASES[base]; const v = SMK.VIBES[sm]; const out = [];
+    SMK.BASE_ING.forEach(([k]) => { if (b[k] > 0) out.push({ ingredientId: 'i_' + ING_OF[k], perKg: b[k], part: 'nen' }); });
+    SMK.AROMA_ING.forEach(([k]) => { if (v.g[k] > 0) out.push({ ingredientId: 'i_' + ING_OF[k], perKg: r4(v.g[k] * b.k), part: 'huong' }); });
+    return out;
+  }
+  /** Món mới sinh từ quy cách 27/12 tạm lấy giá của món gần nhất (admin duyệt lại trong Bảng giá). */
+  const NEW_SIB = { H02: 'm_bachi', H06: 'm_heo_changio', D04: 'm_de_dui', G02: 'm_ga_canhdui', G03: 'm_ga_canhdui', B02: 'm_xuong_heo' };
+  function applyMenu27(st) {
+    if (!SMK || (st.menuV || 0) >= MENU_V) return false;
+    st.ingredients = st.ingredients || [];
+    NEW_ING.forEach(([k, name, price]) => { if (!st.ingredients.some(i => i.id === 'i_' + k)) st.ingredients.push({ id: 'i_' + k, name, unit: 'g', price, note: 'Giá ước tính 28/12/2026, sửa theo hoá đơn mua thật.' }); });
+    SMK.VIBE_KEYS.forEach(code => {
+      const rc = (st.recipes || []).find(r => r.id === 'r_' + code.toLowerCase()); if (!rc) return; const v = SMK.VIBES[code];
+      const byBase = {}; Object.keys(SMK.BASES).forEach(b => { byBase[b] = vibeLines(code, b); });
+      Object.assign(rc, { name: v.name, altName: rc.id === 'r_sm02' && !rc.sourceVerified ? 'Mật Rừng' : '', kind: 'chung', lines: byBase.N, byBase, layers: { dau: v.tryWith ? 'Thử với: ' + v.tryWith : '', giua: v.layer, nen: 'Muối biển, đường thốt nốt, nước mắm, bột tỏi, bột hành tím theo nền phần cắt (N, X, F, C, B).', hau: 'Khói dăm sồi theo trần gam của quy cách.' },
+        desc: v.layer + '.', how: v.how, marinate: 'Theo quy cách (31 quy cách, bản 27/12/2026)', version: 'Bản tổng hợp 27/12/2026', specV: 3, hidden: false, src: '27/12/2026',
+        steps: '1. Cân nguyên liệu sau sơ chế, thấm ráo. Chọn đúng nền theo quy cách.\n2. Cân phần nền (muối, đường, mắm, tỏi, hành) và phần hương theo bảng.\n3. ' + v.how + '\n4. Xoa theo cách xoa của quy cách, đậy hộp, ướp ngăn mát 0–4°C trong khung giờ.\n5. Hong lạnh trên vỉ tới khi mặt se, gỡ lá cứng trước khi xông.' });
+    });
+    (st.recipes || []).forEach(r => { if (/^SM0[56]$/.test(r.code) && !r.deleted) { r.hidden = true; r.hiddenNote = 'Không có trong bản tổng hợp 27/12/2026. Ẩn khỏi Menu, đơn cũ vẫn giữ.'; } });
+    const visible = (id) => { const r = (st.recipes || []).find(x => x.id === id); return r && !r.deleted && !r.hidden; };
+    (st.products || []).forEach(p => {
+      if (p.cutId && !CUTS.some(c => c.id === p.cutId)) { p.cutOld = p.cutId; p.cutId = CUT_MAP[p.cutId] || null; }
+      if (p.id === 'm_xuong_heo' || p.id === 'm_xuong_bo') p.cutId = 'B01';
+      if (p.id === 'm_ca_basa') p.cutId = 'F02';
+      if (p.id === 'm_trau') { p.archived = true; p.archivedNote = 'Bản 27/12/2026 không có quy cách trâu.'; }
+      const c = p.cutId && cut(p.cutId);
+      if (c && (p.kind === 'thit' || p.kind === 'ca') && (!p.recipeId || !visible(p.recipeId) || !c.sm.includes(((st.recipes || []).find(r => r.id === p.recipeId) || {}).code))) p.recipeId = 'r_' + c.sm[0].toLowerCase();
+      if (c && p.coreMin && p.id !== 'm_heoden') delete p.coreMin;
+    });
+    // món cho các quy cách chưa có món (chưa đặt giá)
+    CUTS.forEach(c => {
+      if ((st.products || []).some(p => p.cutId === c.id && !p.archived)) return;
+      const sib = (st.products || []).find(p => p.id === NEW_SIB[c.id] && p.price > 0);
+      const name = c.name.replace(/\s+\d[\d,.–-]*\s*(kg|g)\b.*$/, '').replace(/,.*$/, '').trim();
+      st.products.push({ id: 'm_' + c.id.toLowerCase(), name, kind: c.group === 'ca' ? 'ca' : 'thit', unit: 'kg', price: sib ? sib.price : 0, fee: sib ? sib.fee : 0, priceTBD: !sib, priceEst: sib ? sib.id : undefined, recipeId: 'r_' + c.sm[0].toLowerCase(), cutId: c.id,
+        note: 'Quy cách ' + c.id + ' (bản 27/12/2026). ' + (sib ? 'Giá tạm lấy theo "' + sib.name + '", cần duyệt lại.' : 'Chưa đặt giá.') });
+    });
+    (st.recipes || []).forEach(r => { if (!/^SM0[1-4]$/.test(r.code)) return; r.meats = (st.products || []).filter(p => !p.archived && p.recipeId === r.id).map(p => p.id); });
+    st.menuV = MENU_V; return true;
+  }
+  const menuRecipes = () => (state.recipes || []).filter(r => !r.deleted && !r.hidden);
+  /** Chi phí gia vị theo công thức hiện hành, nghìn đồng / kg nguyên liệu sống. null nếu chưa tính được. */
+  function spiceK(pid) { const p = product(pid); if (!p || !p.recipeId) return null; const c = calcRecipe(p.recipeId, 1, 'raw', p); return c && !c.missing ? Math.round(c.cost / 100) / 10 : null; }
   const kindOk = (rc, p) => !rc || !rc.kind || rc.kind === 'chung' || !p || rc.kind === p.kind;
   /** Giờ của một nhóm: ướp tối thiểu + xông tối đa theo hồ sơ phần cắt. null = chờ xác lập. */
   function timingOf(p, rc) {
@@ -329,7 +406,7 @@
   const batchReady = (b) => { const t = batchTiming(b); return readyAt(b.startAt, t.mar, t.smoke); };
   /* ---------- Sức chứa tủ: tải quy đổi + tự điều chỉnh 30–40 kg ----------
      Hàng cồng kềnh chiếm chỗ hơn khối lượng: gà/vịt nguyên con ×1,3; đùi, chân nguyên khối ×1,2; xương ×0,9. */
-  const SPACE_CUT = { ga_nguyen: 1.3, vit_nguyen: 1.3, ga_bobuom: 1.15, be_chan_nguyen: 1.2, be_dui_da: 1.2, de_chan_nguyen: 1.2, de_dui_da: 1.2, heo_changio: 1.15 };
+  const SPACE_CUT = { G05: 1.3, V03: 1.3, G04: 1.15, T06: 1.2, D02: 1.2, H05: 1.15, B01: 0.9, B02: 0.9, ga_nguyen: 1.3, vit_nguyen: 1.3, ga_bobuom: 1.15, be_chan_nguyen: 1.2, be_dui_da: 1.2, de_chan_nguyen: 1.2, de_dui_da: 1.2, heo_changio: 1.15 };
   const SPACE_PRODUCT = { m_xuong_heo: 0.9, m_xuong_bo: 0.9 };
   const spaceOf = (p) => !p ? 1 : (SPACE_PRODUCT[p.id] || (p.cutId && SPACE_CUT[p.cutId]) || 1);
   const lineLoad = (l, b) => (lineRawKg(l, b) || 0) * spaceOf(product(l.productId));
@@ -471,18 +548,22 @@
   }
 
   /** Rã nguyên liệu cho một món theo kg. basis 'raw' = kg thịt/cá sống, 'finished' = kg thành phẩm muốn có. */
+  /** Dòng gia vị theo nền: nền N (hoặc công thức không chia nền) dùng rc.lines — bản admin sửa được; nền khác lấy bảng theo nền của file 27/12. */
+  function baseLines(rc, base) { return rc.byBase && base && base !== 'N' && rc.byBase[base] && rc.byBase[base].length ? rc.byBase[base] : (rc.lines || []); }
   function calc(productId, kgIn, basis = 'raw') { const p = product(productId); if (!p) return null; return calcRecipe(p.recipeId, kgIn, basis, p); }
   /** level: hệ số vị (1 = 100%, 0,8 = mức thử 80%). Gram cần cân = g/kg × kg đã sơ chế × hệ số vị. */
-  function calcRecipe(recipeIdOrObj, kgIn, basis = 'raw', p = null, level = 1) {
+  function calcRecipe(recipeIdOrObj, kgIn, basis = 'raw', p = null, level = 1, baseCode = null) {
     const rc = typeof recipeIdOrObj === 'object' && recipeIdOrObj ? recipeIdOrObj : live(recipe(recipeIdOrObj));
     if (!rc || !(rc.lines || []).length) return { product: p, recipe: null, missing: true };
+    const pc = p && p.cutId ? cut(p.cutId) : null; const base = baseCode || (pc && pc.base) || null;
+    const lines = baseLines(rc, base);
     const prep = rc.prep || 1, cook = rc.cook || 1;
     const raw = basis === 'finished' ? kgIn / (prep * cook) : basis === 'prepped' ? kgIn / prep : kgIn;
     const prepped = raw * prep;
-    const spices = rc.lines.map(l => { const ing = ingredient(l.ingredientId); return { ingredientId: l.ingredientId, name: ing ? ing.name : '?', unit: ing ? ing.unit : 'g', perKg: l.perKg, need: prepped * l.perKg * level, price: ing ? ing.price : 0 }; }).filter(x => x.perKg > 0);
+    const spices = lines.map(l => { const ing = ingredient(l.ingredientId); return { ingredientId: l.ingredientId, name: ing ? ing.name : '?', unit: ing ? ing.unit : 'g', perKg: l.perKg, need: prepped * l.perKg * level, price: ing ? ing.price : 0 }; }).filter(x => x.perKg > 0);
     const total = spices.reduce((a, x) => a + x.need, 0);
     const cost = spices.reduce((a, x) => a + (x.price ? x.need / 1000 * x.price : 0), 0);
-    return { product: p, recipe: rc, raw, prepped, finished: prepped * cook, level, spices, total, cost: Math.round(cost), coreTemp: rc.coreTemp || 63, marinate: rc.marinate, marinateMin: rc.marinateMin || 0 };
+    return { product: p, recipe: rc, base: rc.byBase ? (base && rc.byBase[base] ? base : 'N') : null, raw, prepped, finished: prepped * cook, level, spices, total, cost: Math.round(cost), coreTemp: rc.coreTemp || 63, marinate: rc.marinate, marinateMin: rc.marinateMin || 0 };
   }
   function lineCalc(l) { return calcRecipe(l.recipeId, l.gram / 1000, l.owner === 'CUSTOMER' ? 'raw' : 'finished', product(l.productId)); }
   function ensureFlow(b) {
@@ -549,7 +630,8 @@
       g.probes = c ? c.probes : ['Tâm miếng dày nhất'];
       g.cab = c ? c.cab : null; g.time = c ? c.time : null; g.texture = c ? (c.texture || '') : '';
       g.level = (b.flow && b.flow.level && b.flow.level[g.key]) || 1;
-      g.spices = (g.recipe.lines || []).map(rl => { const ing = ingredient(rl.ingredientId); const need = g.prepped * rl.perKg * g.level; return { ingredientId: rl.ingredientId, name: ing ? ing.name : '(nguyên liệu đã xoá)', unit: ing ? ing.unit : 'g', perKg: rl.perKg, need }; }).filter(s => s.perKg > 0);
+      g.base = g.recipe.byBase ? ((c && c.base && g.recipe.byBase[c.base]) ? c.base : 'N') : null;
+      g.spices = baseLines(g.recipe, g.base).map(rl => { const ing = ingredient(rl.ingredientId); const need = g.prepped * rl.perKg * g.level; return { ingredientId: rl.ingredientId, name: ing ? ing.name : '(nguyên liệu đã xoá)', unit: ing ? ing.unit : 'g', perKg: rl.perKg, need }; }).filter(s => s.perKg > 0);
       g.spices.forEach(s => { const t = ingTotals[s.ingredientId] = ingTotals[s.ingredientId] || { ingredientId: s.ingredientId, name: s.name, unit: s.unit, need: 0, from: [] }; t.need += s.need; t.from.push({ product: g.label, need: s.need }); });
     });
     const ings = Object.values(ingTotals).sort((a, c) => c.need - a.need);
@@ -917,7 +999,7 @@
         if (d.photo !== undefined) fields.photo = d.photo;
         if (Array.isArray(d.meats)) { d.meats.forEach(pid => { const p = product(pid); need(p && (fields.kind === 'chung' || p.kind === fields.kind), `"${p ? p.name : pid}" không cùng loại ${fields.kind === 'ca' ? 'cá' : 'thịt'}.`); }); fields.meats = d.meats.slice(); }
         let rc;
-        if (d.id) { rc = recipe(d.id); need(rc && !rc.deleted, 'Không tìm thấy công thức.'); Object.assign(rc, fields); rc.updatedAt = nowLocal(); }
+        if (d.id) { rc = recipe(d.id); need(rc && !rc.deleted, 'Không tìm thấy công thức.'); Object.assign(rc, fields); if (rc.byBase) rc.byBase.N = lines.map(l => ({ ...l })); rc.updatedAt = nowLocal(); }
         else { rc = { id: uid('r'), ...fields, createdAt: nowLocal() }; state.recipes.push(rc); }
         if (Array.isArray(d.meats)) {
           state.products.forEach(p => { if (d.meats.includes(p.id) && !live(recipe(p.recipeId))) p.recipeId = rc.id; if (!d.meats.includes(p.id) && p.recipeId === rc.id) { const alt = state.recipes.find(r => !r.deleted && r.id !== rc.id && (r.meats || []).includes(p.id)); p.recipeId = alt ? alt.id : null; } });
@@ -932,6 +1014,10 @@
         }
         return rc;
       });
+    },
+    /** Ẩn / hiện vị trên Menu (không xoá: đơn cũ, mẻ cũ vẫn tính được). Chỉ admin. */
+    hideRecipe(id, hidden = true) {
+      return tx(() => { need(Data.role !== 'staff', 'Chỉ admin được ẩn / hiện vị trên Menu.'); const rc = recipe(id); need(rc && !rc.deleted, 'Không tìm thấy công thức.'); rc.hidden = !!hidden; rc.updatedAt = nowLocal(); return rc; });
     },
     deleteRecipe(id, undo = false) {
       return tx(() => { const rc = recipe(id); need(rc, 'Không tìm thấy công thức.'); rc.deleted = !undo; if (!undo) { rc.usedBy = state.products.filter(p => p.recipeId === id).map(p => p.id); state.products.forEach(p => { if (p.recipeId === id) p.recipeId = null; }); } else { (rc.usedBy || []).forEach(pid => { const p = product(pid); if (p && !p.recipeId) p.recipeId = id; }); } return rc; });
@@ -1069,7 +1155,7 @@
     nowLocal, today, addDays, dayOf, timeOf, validDT, parseNum, parseMoney, r2,
     product, recipe, ingredient, customer, order, batch, liveOrders, liveBatches, needsBatch, recipeOf, customerName,
     lineRawKg, lineFinishedKg, lineMoney, orderSum, orderStatus, batchLines, breakdown, missingRecipes, unassignedLines, events,
-    batchRoster, EST_RULE, estPrice, capInfo, batchLoad, spaceOf, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level) => calcRecipe(rid, kg, basis, null, level),
+    batchRoster, EST_RULE, estPrice, capInfo, batchLoad, spaceOf, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level, base) => calcRecipe(rid, kg, basis, null, level, base), menuRecipes, spiceK, vibeLines, CUT_MAP, LEGACY_CUTS,
     DOW, dowOf, plan, slots, slotDef, slotStart, slotLabel, batchAt, isOpen, readyAt, batchReady, batchKg, batchMarinate, suggestSlot, orderBatches, lastOrderOf, resolveCustomerPreview: (name, phone) => { const live = state.customers.filter(c => !c.deleted); const ph = digits(phone); return (ph.length >= 9 && live.find(x => x.phone && digits(x.phone).slice(-9) === ph.slice(-9))) || (name && live.find(x => normName(x.name) === normName(name))) || null; },
     role: null
   };

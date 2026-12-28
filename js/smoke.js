@@ -1,5 +1,5 @@
 /* Bếp Khói Nhà — Mẻ thử: ướp lạnh, hong se, xông sồi, nghỉ thịt (bản tổng hợp 27/12/2026).
-   Nguồn: Bep_Khoi_Nha_Tong_Hop_Uop_Hong_Xong_Nghi_1kg.md. Đây là bộ thử tại bếp, tách riêng với 6 vị SM01–SM06
+   Nguồn: Bep_Khoi_Nha_Tong_Hop_Uop_Hong_Xong_Nghi_1kg.md. Đây là bộ thử tại bếp, (từ v5.5.0 cũng là nguồn công thức của Menu 4 vị SM01–SM04)
    và phiếu mẻ bán: không sửa công thức, hồ sơ phần cắt hay mẻ đang có.
    Thời gian lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm' như phần còn lại của app. */
 (function (root) {

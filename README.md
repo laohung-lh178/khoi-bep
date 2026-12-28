@@ -1,8 +1,8 @@
-# Khói Bếp · Hương rừng — lên đơn, xếp mẻ, lịch, 6 vị xông khói (v4.1)
+# Khói Bếp · Hương rừng — lên đơn, xếp mẻ, lịch, Menu 4 vị xông khói (v5.5)
 
 Đăng nhập bằng mã PIN: mã admin và mã nhân viên (do chủ quán giữ, không ghi trong mã nguồn). Mỗi ngày 3 mẻ; đơn tự xếp vào mẻ kịp giờ giao.
 
-Bản 4: chỉ còn 6 vị SM01–SM06 có ảnh, chọn vị bằng ảnh khi lên đơn, giao diện kem · ô-liu · đất nung.
+Bản 5.5: Menu còn 4 vị SM01–SM04 theo file tổng hợp 27/12/2026 (SM05, SM06 ẩn, không xoá), gia vị tính theo nền N/X/F/C/B của 31 quy cách. Bản 4: chọn vị bằng ảnh, chọn vị bằng ảnh khi lên đơn, giao diện kem · ô-liu · đất nung.
 
 App dùng chung trong nhà (không đăng nhập, không hoá đơn). Mở trên điện thoại hay máy tính, cài được lên màn hình chính, dùng được khi mất mạng.
 

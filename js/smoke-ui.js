@@ -25,7 +25,7 @@
   screens.trial = function () {
     const T = [['run', 'Phiếu mẻ thử'], ['calc', 'Tính & lên lịch'], ['cuts', '31 quy cách'], ['guide', 'Hướng dẫn']];
     const body = { run: runTab, calc: calcTab, cuts: cutsTab, guide: guideTab }[ts.tab]();
-    return App.top('Xông thử 1 kg', 'Ướp lạnh, hong se, xông sồi và nghỉ thịt · bản tổng hợp 27/12/2026. Bộ thử tại bếp, tách riêng với 6 vị và mẻ bán.', '', `<button class="btn pri" data-act="tNewTab">${icon('plus')}Phiếu mới</button>`, 'MẺ THỬ · TỦ ĐIỆN 35–120°C') +
+    return App.top('Xông thử 1 kg', 'Ướp lạnh, hong se, xông sồi và nghỉ thịt · bản tổng hợp 27/12/2026. Bộ thử tại bếp, tách riêng với mẻ bán; công thức dùng chung với Menu 4 vị.', '', `<button class="btn pri" data-act="tNewTab">${icon('plus')}Phiếu mới</button>`, 'MẺ THỬ · TỦ ĐIỆN 35–120°C') +
       `<div class="seg" style="margin-bottom:16px" role="tablist">${T.map(([k, n]) => `<button role="tab" aria-selected="${ts.tab === k}" class="${ts.tab === k ? 'on' : ''}" data-act="tTab" data-k="${k}">${n}</button>`).join('')}</div>${body}`;
   };
   ACT.tTab = (el) => { ts.tab = el.dataset.k; App.refresh(); };
