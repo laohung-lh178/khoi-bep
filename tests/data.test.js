@@ -296,4 +296,47 @@ ok('Bắt đầu dùng thật: xoá đơn & mẻ, giữ vị và khách', !S().o
   ok('Gà bổ bướm suy ra đúng giá gà nguyên con (cùng giá mua 120)', Data.priceRow('m_ga_bobuom').sell === 280);
   ok('Không còn món thịt/cá nào "chưa có giá"', Data.state.products.filter(p => !p.archived && p.kind !== 'khac').every(p => p.price > 0 && !p.priceTBD), Data.state.products.filter(p => !p.archived && p.kind !== 'khac' && !(p.price > 0)).map(p => p.name).join(', '));
 }
+
+/* v5.6 — Phí gia công Đồng Kho BKN-GC-DK-01 (bảng kiểm tra mục 5 của file 28/12/2026) */
+{
+  Data.role = 'admin';
+  const H2 = (Q, P, x = {}) => Data.gcCalc({ Q, P, h: Data.feeHours('H02'), code: 'H02', ...x });
+  ok('Giờ máy dự trù: H02 3,5 giờ, H01 4,5 giờ (gồm 30 phút làm nóng)', Data.feeHours('H02') === 3.5 && Data.feeHours('H01') === 4.5);
+  const f2 = H2(10, 35000), f1 = Data.gcCalc({ Q: 10, P: 40000, h: 4.5 });
+  ok('Chi phí chung F/mẻ: H02 359.500, H01 376.500; b = 6.000 + 8.000 × 70% = 11.600', f2.F === 359500 && f1.F === 376500 && Math.abs(f2.b - 11600) < 1e-9);
+  ok('H02 0,75 kg × 35.000 → phần tiền theo kg 26.250 đ, không tự duyệt mở tủ riêng', H2(0.75, 35000).rev === 26250 && H2(0.75, 35000).status === 'block');
+  const a5 = H2(5, 35000);
+  ok('H02 5 kg riêng: thu 175.000, chi 417.500, thiếu 242.500 → chặn báo tự động', a5.rev === 175000 && Math.round(a5.cost) === 417500 && Math.round(a5.net) === -242500 && a5.status === 'block');
+  const a20 = H2(20, 30000);
+  ok('H02 20 kg × 30.000 → còn 8.500 đ, không đủ điều kiện giá đặc biệt (vốn/kg > 22.500)', Math.round(a20.net) === 8500 && a20.special && !a20.specialOk && a20.status !== 'ok');
+  ok('…kể cả khi đánh dấu đã duyệt, vốn/kg 29.575 > 22.500 vẫn không đủ', !H2(20, 30000, { approved: true }).specialOk);
+  const a25 = H2(25, 35000);
+  ok('H02 25 kg × 35.000 → dư 225.500, biên 25,8%, chỉ còn 6.750 trước khi dưới 25%', Math.round(a25.net) === 225500 && Math.abs(a25.margin - 0.2577) < 0.0005 && Math.round(a25.slack) === 6750 && a25.status === 'ok');
+  ok('…nếu gia vị thực 18.000 đ/kg thì cùng mẻ âm 74.500', Math.round(H2(25, 35000, { G: 18000 }).net) === -74500);
+  const b20 = Data.gcCalc({ Q: 20, P: 40000, h: 4.5 });
+  ok('H01 20 kg × 40.000 → dư 191.500, biên 23,94% → cần duyệt', Math.round(b20.net) === 191500 && Math.abs(b20.margin - 0.239375) < 1e-6 && b20.status === 'review');
+  const want = { 5: [-267500, -242500, -234500], 10: [-175500, -125500, -92500], 15: [-83500, -8500, 49500], 20: [8500, 108500, 191500], 25: [100500, 225500, 333500], 30: [192500, 342500, 475500], 35: [284500, 459500, 617500] };
+  ok('Bảng số dư 5–35 kg khớp file (H02 30k / H02 35k / H01 40k)', Object.entries(want).every(([q, v]) => [H2(+q, 30000).net, H2(+q, 35000).net, Data.gcCalc({ Q: +q, P: 40000, h: 4.5 }).net].every((x, i) => Math.round(x) === v[i])));
+  ok('Hoà vốn / biên 25%: H02 30k 20 / 33 kg, H02 35k 16 / 25 kg, H01 40k 14 / 21 kg', [[H2(1, 30000), 20, 33], [H2(1, 35000), 16, 25], [Data.gcCalc({ Q: 1, P: 40000, h: 4.5 }), 14, 21]].every(([x, be, t]) => Math.ceil(x.beKg) === be && Math.ceil(x.tKg) === t));
+  ok('Trần vốn/kg để đạt 25%: 22.500 / 26.250 / 30.000', H2(1, 30000).capKg === 22500 && H2(1, 35000).capKg === 26250 && Data.gcCalc({ Q: 1, P: 40000, h: 4.5 }).capKg === 30000);
+  ok('Giá trọn mẻ chạy riêng = tổng chi / 0,75 làm tròn lên 5.000 (H02 5 kg → 560.000)', a5.solo === 560000);
+  ok('Hai lượt máy thì cộng chi phí chung cả hai lượt', H2(10, 35000, { runs: 2 }).F === 2 * 359500);
+  ok('Thiếu Q hoặc giờ máy → chặn tự chốt', !Data.gcCalc({ Q: 0, P: 35000, h: 3.5 }).ok && !Data.gcCalc({ Q: 5, P: 35000 }).ok && Data.gcCalc({ Q: 5, P: 35000 }).status === 'block');
+  ok('T06, D02, B01, B02 báo riêng (null, không điền 0, không mượn giá mã gần nhất)', ['T06', 'D02', 'B01', 'B02'].every(k => Data.feeOf(k) === null) && Data.feeOf('T05') === 40000);
+  ok('Đủ 31 mã trong biểu phí, khớp 31 quy cách', Object.keys(Data.FEE_TABLE).length === 31 && Data.CUTS.every(c => Data.feeOf(c.id) !== undefined));
+  const before = Data.product('m_bachi').fee; const oldOrder = Actions.saveOrder({ customerName: 'Khách cũ GC', lines: [{ productId: 'm_bachi', recipeId: 'r_sm01', gram: 3000, owner: 'CUSTOMER' }] });
+  ok('Trước khi áp: bản xem trước, phí cũ giữ nguyên', !Data.feeApplied() && before > 40000 && oldOrder.lines[0].price === before);
+  Data.role = 'staff'; ok('Nhân viên không áp được biểu phí', /admin/.test(thr(() => Actions.applyFeeTable('NV')))); Data.role = 'admin';
+  ok('Áp biểu phí phải có tên người duyệt', /người duyệt/.test(thr(() => Actions.applyFeeTable(''))));
+  const n = Actions.applyFeeTable('Chủ bếp');
+  ok('Áp cho đơn mới: ba chỉ đen H01 40.000, ba chỉ chia thanh H02 35.000, gà 35.000, ghi người duyệt + mã biểu phí', n > 0 && Data.product('m_bachi').fee === 40000 && Data.product('m_h02').fee === 35000 && Data.product('m_ga_nguyen').fee === 35000 && Data.product('m_bachi').feeBy === 'Chủ bếp' && Data.product('m_bachi').feeCode === 'BKN-GC-DK-01');
+  ok('Giá bán thành phẩm giữ nguyên', Data.product('m_bachi').price === 495000 || Data.product('m_bachi').price === 490000);
+  ok('Đơn cũ đã lưu không tự đổi phí', Data.order(oldOrder.id).lines[0].price === before);
+  const nw = Actions.saveOrder({ customerName: 'Hộ gia đình', lines: [{ productId: 'm_bachi', recipeId: 'r_sm01', gram: 3000, owner: 'CUSTOMER' }, { productId: 'm_bachi', recipeId: 'r_sm01', gram: 1000 }] });
+  ok('Đơn mới khách mang ba chỉ đen: thu 40.000/kg theo cân nhận (3 kg = 120.000), dòng bán thành phẩm vẫn giá bán', nw.lines[0].price === 40000 && nw.lines[0].feeCode === 'BKN-GC-DK-01' && nw.lines[1].price === Data.product('m_bachi').price && Data.orderSum(nw).total >= 120000);
+  ok('Mã báo riêng: dòng của khách phải nhập phí (không để 0)', /báo riêng/.test(thr(() => Actions.saveOrder({ customerName: 'Đùi bê', lines: [{ productId: 'm_be_chan', recipeId: 'r_sm01', gram: 3000, owner: 'CUSTOMER' }] }))) && Actions.saveOrder({ customerName: 'Đùi bê 2', lines: [{ productId: 'm_be_chan', recipeId: 'r_sm01', gram: 3000, owner: 'CUSTOMER', price: 50000 }] }).lines[0].feeCode === 'tay');
+  ok('Sửa đơn cũ (không đổi giá) vẫn giữ giá đã chốt', Actions.saveOrder({ ...Data.order(oldOrder.id), lines: Data.order(oldOrder.id).lines.map(l => ({ ...l })) }).lines[0].price === before);
+  Actions.revertFeeTable();
+  ok('Quay về phí cũ được', !Data.feeApplied() && Data.product('m_bachi').fee === before && !Data.product('m_be_chan').feeQuote);
+}
 console.log(R.join('\n')); console.log(`\n${R.length - f}/${R.length} PASS`); process.exit(f ? 1 : 0);

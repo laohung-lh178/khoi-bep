@@ -91,3 +91,8 @@ Máy chủ: pg_cron mỗi phút gọi hàm kb-alarm chỉ khi khoibep.alarm_due_
 - CUTS = 31 quy cách của js/smoke.js (smoke.js nạp trước data.js). Mã cũ (LEGACY_CUTS) vẫn tra được cho dữ liệu cũ; món cũ đổi cutId theo CUT_MAP, giữ cutOld.
 - Migration `applyMenu27` (MENU_V 1) chạy một lần: thêm gia vị bột, ghi đè SM01–SM04, ẩn SM05/SM06, đổi cutId, lưu trữ vai trâu, thêm món cho quy cách chưa có (giá tạm theo món gần nhất, ghi chú cần duyệt).
 
+## v5.6 — Phí gia công Đồng Kho (js/fee-ui.js, Data.gcCalc)
+- Đối tượng Biểu phí BKN-GC-DK-01: Xem (mọi vai trò) · Áp cho đơn mới / Quay về (admin, có xác nhận, ghi người duyệt; hàm chặn nhân viên). Không có Sửa từng mức trong app: biểu phí là bản đề xuất có mã, đổi mức bằng bản mới; phí từng món vẫn sửa được ở Nguyên liệu chính.
+- Vòng đời: Bản xem trước → Đang dùng cho đơn mới → (Quay về) Bản xem trước. Đơn đã lưu không bao giờ tự đổi giá; dòng mới ghi feeCode ('BKN-GC-DK-01' hoặc 'tay' khi nhập tay).
+- Trạng thái lô: block (số dư < 0 hoặc thiếu dữ liệu) · review (biên < 25%, hoặc giá riêng 30.000 chưa đủ điều kiện) · ok (≥ 25%, vẫn kiểm tải thực).
+

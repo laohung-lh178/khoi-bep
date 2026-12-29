@@ -1,4 +1,9 @@
 # CHANGELOG
+## 5.6.0 — 29/12/2026
+- **Phí gia công tại Đồng Kho (biểu phí BKN-GC-DK-01, đề xuất thử 28/12)**: tab mới Menu → Phí gia công. Bốn mức 35.000 / 40.000 / 45.000 đ/kg sống sạch trước ướp theo 31 mã quy cách; T06, D02, B01, B02 báo riêng (để trống, không điền 0, không mượn giá mã gần nhất); 30.000 đ/kg chỉ thử riêng cho H02 khi vốn/kg ≤ 22.500 và chủ bếp duyệt.
+- **Bản xem trước, áp có duyệt**: xem chênh lệch phí cũ → mới từng món; admin ghi tên người duyệt rồi bấm áp (có hỏi lại), quay về phí cũ được. Chỉ đổi phí mặc định cho dòng "của khách" ở đơn mới. Giá bán thành phẩm, công thức, lịch, QC và giá trên mọi đơn đã lưu giữ nguyên.
+- **Kiểm một lô**: doanh thu P×Q, chi phí F + b×Q (F = điện + công + dăm + vệ sinh + khấu hao, cộng theo số lượt máy; b = gia vị + túi × thu hồi), số dư, biên, hoà vốn và kg đạt 25%, trần vốn/kg, bảng 5–35 kg. Dưới hoà vốn chặn báo tự động; dưới 25% chuyển chủ bếp duyệt; thiếu Q, giờ máy hoặc phí thì chặn tự chốt. Đơn nhỏ muốn chạy riêng: gợi ý một giá trọn mẻ = tổng chi / 0,75, làm tròn lên 5.000 đ. Mọi giả định sửa được để thay bằng số đo thực.
+- **Lên đơn**: dòng của khách ghi mã biểu phí, nhắc khi lô chạy riêng dưới hoà vốn kèm giá trọn mẻ; mã báo riêng bắt buộc nhập phí đã báo.
 ## 5.5.0 — 28/12/2026
 - **Menu còn 4 vị theo file tổng hợp 27/12/2026**: SM01 Hương Rừng Nguyên Bản, SM02 Mật Rừng Tây Nguyên (hiện "Mật Rừng" tới khi xác minh nguồn mật), SM03 Lửa Rừng Tiêu Đỏ, SM04 Mắc Mật Hương Núi. Công thức = phần nền theo phần cắt (muối biển, đường thốt nốt, nước mắm, bột tỏi, bột hành) + phần hương của vị × hệ số nền.
 - **SM05, SM06 ẩn khỏi Menu, không xoá**: không còn ở Menu, Tính gia vị, form lên đơn mới; đơn và mẻ cũ dùng hai vị này vẫn tính đủ gia vị. Mục "vị đã ẩn" cuối Menu có nút Hiện lại; trang vị có nút Ẩn khỏi Menu / Hiện lại (chỉ admin, có hỏi lại).

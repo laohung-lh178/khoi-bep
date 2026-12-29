@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const KEY = 'khoibep-nha-v4';
-  const VERSION = '5.5.0';
+  const VERSION = '5.6.0';
   const TZ = 'Asia/Ho_Chi_Minh';
 
   /* ---------- Thời gian (lưu dạng giờ địa phương 'YYYY-MM-DDTHH:mm') ---------- */
@@ -313,6 +313,48 @@
   /* ---------- Menu 4 vị theo bản tổng hợp 27/12/2026 (5.5.0) ----------
      SM01–SM04: nền theo phần cắt (N/X/F/C/B) + phần hương × hệ số hương của nền. Gia vị bột khô.
      SM05, SM06 không có trong bản 27/12: ẩn khỏi Menu (không xoá), đơn cũ vẫn tính được. */
+  /* ---------- Phí gia công tại Đồng Kho · BKN-GC-DK-01 (đề xuất thử 28/12/2026) ----------
+     Đơn vị: đồng / kg sống sạch trước ướp (cân nhận). null = báo riêng (không điền 0, không mượn giá mã gần nhất).
+     Chỉ áp cho dòng "của khách" ở đơn MỚI sau khi admin bấm áp dụng; giá bán thành phẩm và đơn đã lưu giữ nguyên. */
+  const FEE_CODE = 'BKN-GC-DK-01';
+  const FEE_TABLE = { H01: 40000, H02: 35000, H03: 40000, H04: 40000, H05: 45000, H06: 40000, T01: 40000, T02: 45000, T03: 45000, T04: 45000, T05: 40000, T06: null, T07: 40000,
+    D01: 40000, D02: null, D03: 40000, D04: 45000, D05: 45000, G01: 35000, G02: 35000, G03: 35000, G04: 35000, G05: 35000, V01: 35000, V02: 35000, V03: 40000, F01: 35000, F02: 35000, F03: 35000, B01: null, B02: null };
+  const FEE_SPECIAL = { H02: 30000 }; // chỉ thử riêng một lô, chủ bếp duyệt trước; không tự chọn
+  const FEE_HOURS = { H01: 4.5, H02: 3.5 }; // giờ máy dự trù theo file (đã gồm 30 phút làm nóng)
+  /** Giả định của dự toán (sửa được trong máy tính). F/mẻ = điện + công + dăm + vệ sinh + khấu hao; b/kg = gia vị + túi × thu hồi. */
+  const GC_DEF = { kW: 2, kwh: 3500, labor: 40000, opH: 4, watch: 0.25, wood: 60000, clean: 30000, depr: 50000, G: 6000, bag: 8000, Y: 0.7, target: 0.25, specialCap: 22500 };
+  const cutKey = (cutId) => { const c = cut(cutId); return c ? (c.code || c.id) : cutId; };
+  const feeOf = (cutId) => { const k = cutKey(cutId); return Object.prototype.hasOwnProperty.call(FEE_TABLE, k) ? FEE_TABLE[k] : undefined; };
+  const feeHours = (cutId) => { const k = cutKey(cutId); if (FEE_HOURS[k]) return FEE_HOURS[k]; const c = cut(cutId); return c && c.time ? Math.ceil((c.time[1] / 60 + 0.5) * 2) / 2 : null; };
+  const ceil5k = (x) => Math.ceil(x / 5000 - 1e-9) * 5000;
+  /** Một lô gia công cùng quy cách. Q = kg sống sạch thực chạy chung trong lượt; P = phí/kg; runs = số lượt máy (cộng chi phí từng lượt).
+      Doanh thu = P×Q · Chi phí = F + b×Q · Số dư = doanh thu − chi phí · Biên = số dư / doanh thu. Tính theo số chưa làm tròn. */
+  function gcCalc(o) {
+    const d = { ...GC_DEF }; Object.entries(o || {}).forEach(([k, v]) => { if (v !== '' && v != null) d[k] = v; });
+    const Q = Number(d.Q), P = Number(d.P), h = Number(d.h), runs = Math.max(1, Math.round(Number(d.runs) || 1));
+    const miss = [];
+    if (!(Q > 0)) miss.push('khối lượng thực Q'); if (!(P > 0)) miss.push('phí/kg P'); if (!(h > 0)) miss.push('giờ máy');
+    ['kW', 'kwh', 'labor', 'opH', 'watch', 'wood', 'clean', 'depr', 'G', 'bag'].forEach(k => { const v = Number(d[k]); if (!(v >= 0) || !isFinite(v)) miss.push(k); });
+    if (!(Number(d.Y) > 0 && Number(d.Y) <= 1)) miss.push('tỷ lệ thu hồi');
+    if (miss.length) return { ok: false, status: 'block', miss, msg: 'Thiếu hoặc sai: ' + miss.join(', ') + '. Chặn tự chốt.' };
+    const power = d.kW * h * d.kwh, labor = d.labor * (Number(d.opH) + d.watch * h);
+    const F1 = power + labor + Number(d.wood) + Number(d.clean) + Number(d.depr); const F = F1 * runs;
+    const b = Number(d.G) + Number(d.bag) * Number(d.Y);
+    const rev = P * Q, cost = F + b * Q, net = rev - cost, margin = rev ? net / rev : 0, T = Number(d.target);
+    const beKg = P > b ? F / (P - b) : Infinity; const tKg = P * (1 - T) > b ? F / (P * (1 - T) - b) : Infinity;
+    const special = !!(d.code && FEE_SPECIAL[d.code] && P === FEE_SPECIAL[d.code]); const costKg = cost / Q;
+    let status = net < 0 ? 'block' : margin < T ? 'review' : 'ok';
+    const specialOk = !special || (!!d.approved && costKg <= Number(d.specialCap));
+    if (!specialOk && status === 'ok') status = 'review';
+    return { ok: true, Q, P, h, runs, power, labor, F1, F, b, rev, cost, net, margin, costKg, beKg, tKg, capKg: P * (1 - T), special, specialOk,
+      solo: ceil5k(cost / (1 - T)), slack: net - T * rev, status };
+  }
+  /** Món đang bán có quy cách trong biểu phí: phí hiện tại → phí đề xuất (xem chênh lệch trước khi áp). */
+  function feeDiff() {
+    return state.products.filter(p => !p.archived && p.cutId && feeOf(p.cutId) !== undefined)
+      .map(p => ({ product: p, cut: cut(p.cutId), code: cutKey(p.cutId), old: p.feeCode === FEE_CODE ? (p.feeOld || 0) : (p.fee || 0), next: feeOf(p.cutId), applied: p.feeCode === FEE_CODE }));
+  }
+  const feeApplied = () => state.products.some(p => !p.archived && p.feeCode === FEE_CODE);
   const MENU_V = 1;
   const NEW_ING = [
     ['muoibien', 'Muối biển mịn', 15000], ['bottoi', 'Bột tỏi', 180000], ['bothanh', 'Bột hành tím', 250000], ['otbot', 'Ớt bột cay', 150000], ['otvay', 'Ớt vảy cay', 180000],
@@ -691,6 +733,8 @@
       const def = owner === 'CUSTOMER' ? p.fee : p.price;
       line.price = r.price != null && r.price !== '' ? Number(r.price) : (def || 0);
       need(line.price >= 0, 'Giá không hợp lệ.');
+      if (owner === 'CUSTOMER' && p.feeQuote && !r.keepPrice) need(line.price > 0, `"${p.name}" là mã báo riêng: nhập phí đã báo và khách đồng ý (không để 0).`);
+      if (owner === 'CUSTOMER' && p.feeCode) line.feeCode = r.feeCode || (line.price === p.fee ? p.feeCode : 'tay'); else if (r.feeCode) line.feeCode = r.feeCode;
       if (line.batchId) { const b = batch(line.batchId); need(b && !b.deleted && b.status !== 'cancelled', 'Mẻ được chọn không còn.'); need(needsBatch(p), `"${p.name}" không cần xếp mẻ.`); if (b.status === 'done' && !r.batchId_keep) { /* cho phép nhưng giữ nguyên */ } }
       return line;
     });
@@ -1015,6 +1059,18 @@
         return rc;
       });
     },
+    /** Áp biểu phí BKN-GC-DK-01 cho đơn MỚI: chỉ đổi phí mặc định của món (dòng "của khách"). Đơn đã lưu giữ giá từng dòng. Chỉ admin, ghi người duyệt. */
+    applyFeeTable(by) {
+      return tx(() => {
+        need(Data.role !== 'staff', 'Chỉ admin được áp biểu phí gia công.'); const who = String(by || '').trim(); need(who, 'Nhập tên người duyệt biểu phí.');
+        let n = 0; feeDiff().forEach(r => { const p = r.product; if (p.feeCode === FEE_CODE) return; p.feeOld = p.fee || 0; p.fee = r.next === null ? 0 : r.next; p.feeQuote = r.next === null; p.feeCode = FEE_CODE; p.feeBy = who; p.feeAt = nowLocal(); n++; });
+        return n;
+      });
+    },
+    /** Quay về phí gia công trước khi áp biểu phí (chỉ ảnh hưởng đơn mới). */
+    revertFeeTable() {
+      return tx(() => { need(Data.role !== 'staff', 'Chỉ admin được đổi biểu phí.'); let n = 0; state.products.forEach(p => { if (p.feeCode !== FEE_CODE) return; p.fee = p.feeOld || 0; ['feeOld', 'feeQuote', 'feeCode', 'feeBy', 'feeAt'].forEach(k => delete p[k]); n++; }); return n; });
+    },
     /** Ẩn / hiện vị trên Menu (không xoá: đơn cũ, mẻ cũ vẫn tính được). Chỉ admin. */
     hideRecipe(id, hidden = true) {
       return tx(() => { need(Data.role !== 'staff', 'Chỉ admin được ẩn / hiện vị trên Menu.'); const rc = recipe(id); need(rc && !rc.deleted, 'Không tìm thấy công thức.'); rc.hidden = !!hidden; rc.updatedAt = nowLocal(); return rc; });
@@ -1155,7 +1211,7 @@
     nowLocal, today, addDays, dayOf, timeOf, validDT, parseNum, parseMoney, r2,
     product, recipe, ingredient, customer, order, batch, liveOrders, liveBatches, needsBatch, recipeOf, customerName,
     lineRawKg, lineFinishedKg, lineMoney, orderSum, orderStatus, batchLines, breakdown, missingRecipes, unassignedLines, events,
-    batchRoster, EST_RULE, estPrice, capInfo, batchLoad, spaceOf, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, calcLevel: (rid, kg, basis, level, base) => calcRecipe(rid, kg, basis, null, level, base), menuRecipes, spiceK, vibeLines, CUT_MAP, LEGACY_CUTS,
+    batchRoster, EST_RULE, estPrice, capInfo, batchLoad, spaceOf, SPEC, PRICE_ROWS, COST_DEF, costCalc, priceRow, ceil5, CUTS, CUT_GROUPS, cut, timingOf, batchTiming, probeCheck, coolCheck, kindOk, FEE_CODE, FEE_TABLE, FEE_SPECIAL, GC_DEF, feeOf, feeHours, gcCalc, feeDiff, feeApplied, ceil5k, calcLevel: (rid, kg, basis, level, base) => calcRecipe(rid, kg, basis, null, level, base), menuRecipes, spiceK, vibeLines, CUT_MAP, LEGACY_CUTS,
     DOW, dowOf, plan, slots, slotDef, slotStart, slotLabel, batchAt, isOpen, readyAt, batchReady, batchKg, batchMarinate, suggestSlot, orderBatches, lastOrderOf, resolveCustomerPreview: (name, phone) => { const live = state.customers.filter(c => !c.deleted); const ph = digits(phone); return (ph.length >= 9 && live.find(x => x.phone && digits(x.phone).slice(-9) === ph.slice(-9))) || (name && live.find(x => normName(x.name) === normName(name))) || null; },
     role: null
   };

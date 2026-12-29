@@ -337,7 +337,7 @@
       const g = lineGram(l); const price = Number(l.priceText) || 0;
       if (l.unit === 'kg') { if (!isNaN(g)) { total += g / 1000 * price; if (l.owner === 'CUSTOMER') kgC += g / 1000; else kgM += g / 1000; } } else { total += (Number(l.qty) || 0) * price; units += Number(l.qty) || 0; }
       const h = document.querySelector(`[data-hint="${i}"]`); const p = Data.product(l.productId);
-      if (h && l.unit === 'kg') { if (isNaN(g) || !g) h.textContent = l.owner === 'CUSTOMER' ? 'Nhập kg nguyên liệu khách mang tới' : 'Nhập kg thành phẩm khách đặt'; else { const raw = Data.lineRawKg({ ...l, gram: g }); const fin = Data.lineFinishedKg({ ...l, gram: g }); h.textContent = l.owner === 'CUSTOMER' ? `Ra khoảng ${num(fin)} kg thành phẩm · ${money(g / 1000 * price)}` : `Cần ~${num(raw)} kg ${p.kind === 'ca' ? 'cá' : 'thịt'} sống · ${money(g / 1000 * price)}`; } }
+      if (h && l.unit === 'kg') { if (isNaN(g) || !g) h.textContent = l.owner === 'CUSTOMER' ? 'Nhập kg nguyên liệu khách mang tới' : 'Nhập kg thành phẩm khách đặt'; else { const raw = Data.lineRawKg({ ...l, gram: g }); const fin = Data.lineFinishedKg({ ...l, gram: g }); h.textContent = l.owner === 'CUSTOMER' ? `Ra khoảng ${num(fin)} kg thành phẩm · ${money(g / 1000 * price)}${p.feeCode ? ' (' + p.feeCode + ', theo cân nhận)' : ''}${App.gcNote ? App.gcNote(p, g / 1000, price) : ''}` : `Cần ~${num(raw)} kg ${p.kind === 'ca' ? 'cá' : 'thịt'} sống · ${money(g / 1000 * price)}`; } }
       else if (h) h.textContent = money((Number(l.qty) || 0) * price);
       const box = document.querySelector(`[data-lbd="${i}"]`);
       if (box) box.innerHTML = lineBdHTML({ ...l, gram: isNaN(g) ? 0 : g });
